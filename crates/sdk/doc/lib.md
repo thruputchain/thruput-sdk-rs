@@ -337,8 +337,8 @@ Everything structural — `Ok`, `Fault`, `Invalid` — stays an ordinary Rust
 downcasting. See [`match_exn!`] for the matching rules.
 
 Use [`InvokeConfig`] (or the generated `with_gas_limit` constructor) to bound
-the gas a subcall may spend, and [`deploy_contract`] to create new contracts.
-[`get_deploy_address`] computes the resulting address ahead of time.
+the gas a subcall may spend, and [`CodeHash::deploy`] to create new
+contracts; see [Deployment](#deployment).
 
 At the frame level, contract execution ends in one of three states:
 
@@ -405,6 +405,45 @@ recipient, or for one whose interface is not known. The two encode
 identically, in wire form, storage form, contract spec and event topic, so
 changing a field between them, or changing its client list, changes neither a
 storage layout nor an ABI.
+
+### Deployment
+
+A contract deploys another from the hash of its code and a nonce. Hold the
+hash as a [`CodeHash<C>`](CodeHash), where `C` is the client, or tuple of
+clients, for the interfaces the code implements, and the nonce as a
+[`DeployNonce`]:
+
+```rust,ignore
+#[contract_type]
+pub struct FactoryConfig {
+    pub drop_code: CodeHash<NftDropClient>,
+}
+
+let nonce = DeployNonce::derive(&(DEPLOYMENT_DOMAIN, &creator, salt));
+let drop = config.drop_code.deploy(&nonce);
+drop.client().initialize(&creator, definition);
+```
+
+[`CodeHash::deploy`] returns an [`Address<C>`](Address), so the new contract
+is called through the interface the code hash names.
+[`CodeHash::deploy_address`] and [`CodeHash::deploy_address_for`] compute the
+same address without deploying. The address depends on the deployer, the
+nonce and the code hash, so a deployer uses each nonce once per code hash.
+[`DeployNonce::derive`] hashes a tuple into a nonce; a factory includes its
+caller there, so that one caller cannot take the address of another.
+
+Both types encode as a [`SHA256Hash`], in wire form, storage form, contract
+spec and event topic. Neither converts to one implicitly: passing a nonce for
+a code hash, or either for another hash, is a compile error. As with an
+address, the types record an expectation and do not check it. Decoding
+accepts any hash, and deployment does not inspect the code.
+
+[`deploy_contract`], [`get_deploy_address`] and
+[`get_deploy_address_for_other`] are the untyped forms. They take two
+`&SHA256Hash` in a row and return a [`ContractAddress`].
+
+In a native test, [`CodeHash::of_mock`] gives the typed code hash of a
+registered mock contract.
 
 # Events
 
@@ -509,9 +548,13 @@ For money math, be explicit rather than relying on operators:
 
 - `checked_add` / `checked_sub` / `checked_mul` on the primitives and on
   [`U256`], with a typed throw on `None`;
-- [`mul_div_u128`] / [`checked_mul_div_u128`] for `a * b / d` with a 256-bit
-  intermediate (the panics of [`mul_div_u128`] are unconditional, not
-  `overflow-checks`-gated);
+- [`mul_div_i128`] / [`checked_mul_div_i128`] for `a * b / d` on `i128`
+  amounts, such as a pro-rata share, with a 256-bit intermediate and no
+  casts. The result truncates toward zero, as `/` does;
+  [`mul_div_rounding_i128`] / [`checked_mul_div_rounding_i128`] take a
+  [`Rounding`] direction. The panics of the unchecked forms are
+  unconditional, not `overflow-checks`-gated;
+- [`mul_div_u128`] / [`checked_mul_div_u128`] for the same on `u128`;
 - [`U256::mul_div`] when the operands are themselves 256-bit — full
   precision, on an exact 512-bit intermediate;
 - the storage-level guards [`NNInt`](storage::NNInt) and
@@ -530,12 +573,64 @@ runtime operations:
 - every division on [`U256`] and [`I256`] (the `/` and `%` operators,
   `div_rem` and the `checked_` forms, the `mul_div` family, `mul_mod` and
   what is built on it): `U256MulDivRem`;
-- [`mul_div_u128`] and [`checked_mul_div_u128`], and every 128-bit `/` and
-  `%` in a contract: `U128MulDivRem`.
+- [`mul_div_u128`], [`mul_div_i128`] and their `checked_` and rounding
+  forms, and every 128-bit `/` and `%` in a contract: `U128MulDivRem`.
 
 Each costs a flat price whatever the values. The operations are
 experimental: on a chain that does not offer them, the call fails. None of
 these methods is `const fn`.
+
+A native test answers these operations through the test executor. A host
+program that is not a test, such as a tool that prints a `U256`, has no
+executor: enable the `software-arithmetic` feature of `thruput-u256` there.
+
+# Time
+
+[`get_block_timepoint`] returns the block's [`TimePoint`]: fixed for the
+block, the same for every transaction in it. Keep it as a `TimePoint`
+instead of unwrapping it to a `u64`. A length of time is a [`TimeSpan`].
+Both are `Copy`, and each is a `#[contract_type]` field, a method parameter
+and a stored value. Both encode as one `u64` of nanoseconds, so changing a
+field from `u64` nanoseconds to either changes neither a storage layout nor
+an ABI.
+
+A deadline is a stored timepoint:
+
+```rust,ignore
+#[contract_type]
+pub struct Terms {
+    pub end: TimePoint,
+}
+
+ensure(get_block_timepoint() < terms.end, AuctionError::BiddingClosed);
+```
+
+An expiry is a timepoint plus a span, and an age is one timepoint minus
+another:
+
+```rust,ignore
+const LIFETIME: TimeSpan = TimeSpan::from_days(7);
+
+let now = get_block_timepoint();
+let expires = now + LIFETIME;
+ensure(now - observed <= max_age, ConsumerError::StaleObservation);
+```
+
+For epochs, vesting steps and rate-limit windows, [`time::period_at`] gives
+the period a timepoint falls in and how far into it:
+
+```rust,ignore
+let Period { index, elapsed } =
+    period_at(canvas.origin, canvas.terms.epoch, get_block_timepoint())
+        .unwrap_or_else(|| throw(PigmentError::NotStarted));
+```
+
+The operators panic on overflow in every build profile; the `checked_` and
+`saturating_` methods do not. Use those on a span a caller supplies.
+`core::time::Duration` cannot be stored or passed to a contract; host code
+converts with `TimeSpan::from_duration` and `Duration::from`. [`mod@time`]
+says more. In a test, `TestEnvironment::advance_block_at` pins the next
+block's timepoint and `set_block_time_step` spaces the blocks after it.
 
 # System functions
 
@@ -561,7 +656,8 @@ The SDK provides convenient wrappers around Thruput syscalls:
 
 Context about the running transaction:
 
-- [`mod@block`]: the height of the block being executed in
+- [`mod@block`]: the height and timepoint of the block being executed in
+- [`mod@time`]: timepoints, spans and periods; see [Time](#time)
 - [`mod@stats`]: transaction statistics, including
   [`gas_remaining()`](stats::gas_remaining)
 - [`log_str`], [`fn@log`]: contract logging
@@ -572,6 +668,8 @@ Other useful modules and types:
   - [`Address`](Address): the address of a contract, typed by the clients
     used to call it
   - [`ContractAddress`](ContractAddress): the same address, untyped
+  - [`CodeHash`](CodeHash), [`DeployNonce`](DeployNonce): the code hash
+    and nonce of a deployment
   - [`StorageKey`](StorageKey)
   - [`PublicKey`](PublicKey)
 
