@@ -599,14 +599,19 @@ ensure(get_block_timepoint() < terms.end, AuctionError::BiddingClosed);
 ```
 
 An expiry is a timepoint plus a span, and an age is one timepoint minus
-another:
+another. `now - observed` panics if `observed` is later than `now`, so for a
+timepoint that comes from outside the contract, take the age with
+`checked_duration_since`, which returns `None` instead:
 
 ```rust,ignore
 const LIFETIME: TimeSpan = TimeSpan::from_days(7);
 
 let now = get_block_timepoint();
 let expires = now + LIFETIME;
-ensure(now - observed <= max_age, ConsumerError::StaleObservation);
+let age = now
+    .checked_duration_since(observed)
+    .or_throw(ConsumerError::FutureObservation);
+ensure(age <= max_age, ConsumerError::StaleObservation);
 ```
 
 For epochs, vesting steps and rate-limit windows, [`time::period_at`] gives

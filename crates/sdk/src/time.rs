@@ -113,7 +113,7 @@ pub fn period_at(
     at: TimePoint,
 ) -> Option<Period> {
     // The quotient and remainder of two spans, on their shared unit.
-    let since = *at.checked_duration_since(&origin)?;
+    let since = *at.checked_duration_since(origin)?;
     let period = *period;
     if period == 0 {
         return None;
