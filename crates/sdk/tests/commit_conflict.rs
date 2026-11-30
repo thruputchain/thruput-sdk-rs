@@ -98,3 +98,37 @@ fn bytestring_two_conflicts_returns_all() {
     slots.dedup();
     assert_eq!(slots.len(), 2, "the two conflicting slots must be distinct");
 }
+
+/// A checked `Balance` operation and a lazy one, from different transactions
+/// in one block, all commit: the checked forms merge as the lazy forms do.
+#[test]
+fn checked_and_lazy_balance_ops_merge_in_one_block() {
+    use thruput_sdk::storage::{Balance, Keypath};
+
+    fn balance() -> Balance {
+        Balance::from(Keypath::default().child("balance"))
+    }
+
+    let env = TestEnvironment::no_cost();
+    env.transact(|tx| tx.call(&ADDR).run(|| balance().increase(100)))
+        .assert_success();
+    env.advance_block();
+
+    let ops: [fn(); 4] = [
+        || balance().decrease(30),
+        || balance().lazy_decrease(20),
+        || balance().increase(5),
+        || balance().lazy_increase(7),
+    ];
+    for op in ops {
+        let result = env.transact_manual(|tx| {
+            tx.call(&ADDR).run(op).assert_success();
+            tx.try_commit_transaction()
+        });
+        assert_eq!(result, TryCommitResult::Ok);
+    }
+    env.advance_block();
+
+    env.transact(|tx| tx.call(&ADDR).run(|| assert_eq!(balance().get(), 62)))
+        .assert_success();
+}

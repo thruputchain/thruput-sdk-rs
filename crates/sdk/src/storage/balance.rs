@@ -13,13 +13,15 @@ use crate::sys_exn::nnint_internal as nnint;
 ///
 /// - [`increase`](Self::increase) and [`decrease`](Self::decrease) load the
 ///   committed balance and fail immediately (during contract execution) if the
-///   result would overflow or go negative. Loading establishes a strict
-///   constraint against the state snapshot, and immediate failure makes the
-///   cause easier to locate.
+///   result would overflow or go negative. Immediate failure makes the cause
+///   easier to locate.
 /// - [`lazy_increase`](Self::lazy_increase) and
 ///   [`lazy_decrease`](Self::lazy_decrease) record a delta without loading the
-///   committed balance. Deltas from concurrent transactions can merge; the
-///   runtime checks the committed result when the transaction commits.
+///   committed balance. The runtime checks the committed result when the
+///   transaction commits.
+///
+/// Both forms merge with concurrent transactions in the same way. They differ
+/// in the load, and in when a failure surfaces.
 ///
 /// `Balance` is an [`NNInt`](super::NNInt) with a default of zero, no `set`
 /// or signed adjustment, and strict checks on the plain operations.
@@ -73,10 +75,9 @@ impl Balance {
     /// Increase by a non-negative amount, throwing immediately if the resulting
     /// balance would overflow.
     ///
-    /// This loads the current balance and therefore establishes a strict
-    /// constraint against the state snapshot. Use
-    /// [`lazy_increase`](Self::lazy_increase) when the increase should instead
-    /// merge with concurrent transactions.
+    /// This loads the current balance to check it now. Use
+    /// [`lazy_increase`](Self::lazy_increase) to skip the load and leave the
+    /// check to commit. Both merge with concurrent transactions.
     ///
     /// *Throws:* any error that would be returned by
     /// [`try_increase`](Self::try_increase).
@@ -116,10 +117,9 @@ impl Balance {
     /// Decrease by a non-negative amount, throwing immediately if the balance
     /// is insufficient.
     ///
-    /// This loads the current balance and therefore establishes a strict
-    /// constraint against the state snapshot. Use
-    /// [`lazy_decrease`](Self::lazy_decrease) when the decrease should instead
-    /// merge with concurrent transactions.
+    /// This loads the current balance to check it now. Use
+    /// [`lazy_decrease`](Self::lazy_decrease) to skip the load and leave the
+    /// check to commit. Both merge with concurrent transactions.
     ///
     /// *Throws:* any error that would be returned by
     /// [`try_decrease`](Self::try_decrease).
@@ -159,7 +159,7 @@ impl Balance {
 
     /// Increase by a non-negative amount without loading the current balance.
     ///
-    /// This operation is deliberately mergeable: overflow against the
+    /// This operation does not load the balance: overflow against the
     /// committed balance is checked when the transaction commits, not here.
     /// Use [`increase`](Self::increase) when the contract needs an immediate
     /// overflow result.
@@ -197,7 +197,7 @@ impl Balance {
 
     /// Decrease by a non-negative amount without loading the current balance.
     ///
-    /// This operation is deliberately mergeable: sufficiency against the
+    /// This operation does not load the balance: sufficiency against the
     /// committed balance is checked when the transaction commits, not here.
     /// Use [`decrease`](Self::decrease) when the contract needs an immediate
     /// insufficient-balance result.
