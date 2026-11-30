@@ -7,6 +7,9 @@ use core::fmt::Debug;
 /// A stored integer with a **commit-time floor**, not a call-time
 /// non-negativity invariant.
 ///
+/// This is the general mergeable integer. [`Balance`](super::Balance) is the
+/// version for balances: zero by default, no `set`, and strict checks.
+///
 /// The value is `set + add`: `set` is the last explicit [`set`](Self::set) (or
 /// the value carried from the previous transaction) and `add` is what
 /// [`inc`](Self::inc) has accumulated this transaction. The storage layer
@@ -40,6 +43,10 @@ impl From<Keypath> for NNInt {
 
 impl NNInt {
     /// Get the current value.  Aborts if location not yet set.
+    ///
+    /// [`inc`](Self::inc) and [`strict_inc`](Self::strict_inc) treat a
+    /// never-written location as zero; `get` does not. Write the location
+    /// first, or read it with [`try_get`](Self::try_get).
     pub fn get(&self) -> i128 {
         non_negative_int_get(self.key.get())
     }

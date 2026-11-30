@@ -21,8 +21,8 @@ use crate::sys_exn::nnint_internal as nnint;
 ///   committed balance. Deltas from concurrent transactions can merge; the
 ///   runtime checks the committed result when the transaction commits.
 ///
-/// Unlike [`NNInt`](super::NNInt), `Balance` exposes no absolute `set` or
-/// signed-adjustment operation. A missing storage cell reads as zero.
+/// `Balance` is an [`NNInt`](super::NNInt) with a default of zero, no `set`
+/// or signed adjustment, and strict checks on the plain operations.
 ///
 /// `Balance` uses the same storage representation as `NNInt`, so an existing
 /// non-negative `NNInt` can be read as a balance. Setting that cell negative
