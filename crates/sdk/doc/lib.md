@@ -238,12 +238,11 @@ Important storage-model rules:
 Two types enforce their invariant in the storage layer instead of in contract
 code. [`NNInt`](storage::NNInt) is the general one: a mergeable integer with a
 floor, which a contract can `set` and can add to with or without an immediate
-check. [`Balance`](storage::Balance) is an `NNInt` for balances: a
-never-written cell reads as zero, there is no `set`, and `increase`/`decrease`
-check immediately, failing on overflow and overdraft in every build profile
-(see [Arithmetic](#arithmetic)). This matters most under concurrency: when two
-transactions in the same block both move a balance, the check has to hold
-against the committed value, not the one the contract read.
+check. [`Balance`](storage::Balance) is a wrapper around an `NNInt` specialized for 
+balances (i.e. token balances): a
+never-written cell defaults to reading as zero, there is no explicit `set`, 
+and `increase`/`decrease` check immediately, failing on overflow and overdraft in 
+every build profile (see [Arithmetic](#arithmetic)).
 
 Within a block, decreases are admitted against the value at the block's start
 (or the value the block sets). An increase from another transaction in the
