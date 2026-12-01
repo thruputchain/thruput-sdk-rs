@@ -9,6 +9,12 @@ lockfile-baseline = "ignore"
 [registry]
 global-min-publish-age = "8 days"
 
+# Security fix for RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend scalar
+# multiplication, fixed in 5.1.0). (remove this after 2026 Dec 7)
+[[allow.exact]]
+crate = "curve25519-dalek"
+version = "5.1.0"
+
 # Exemptions for first-party (thruput-*) crates.
 [[allow.package]]
 crates = [
