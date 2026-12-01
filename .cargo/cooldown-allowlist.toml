@@ -2,12 +2,6 @@
 # Keep in sync with the [[allow.package]] and [[allow.exact]] entries in
 # ../cooldown.toml. Each [[allow.package]] entry here names one crate.
 
-# Security fix for RUSTSEC-2026-0574 to RUSTSEC-2026-0582 (heapless unsound
-# APIs, fixed in 0.9.4). (remove this after 2026 Nov 26)
-[[allow.exact]]
-crate = "heapless"
-version = "0.9.4"
-
 # Security fix for RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend scalar
 # multiplication, fixed in 5.1.0). (remove this after 2026 Dec 7)
 [[allow.exact]]
