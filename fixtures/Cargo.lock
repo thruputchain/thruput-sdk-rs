@@ -116,6 +116,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "code_replacement"
+version = "0.4.0"
+dependencies = [
+ "code_replacement",
+ "code_replacement_b",
+ "code_replacement_c",
+ "thruput-erc20-if",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "code_replacement_b"
+version = "0.4.0"
+dependencies = [
+ "code_replacement_b",
+ "thruput-erc20-if",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "code_replacement_c"
+version = "0.4.0"
+dependencies = [
+ "code_replacement_c",
+ "thruput-erc20-if",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "codegen_hygiene"
 version = "0.4.0"
 dependencies = [
