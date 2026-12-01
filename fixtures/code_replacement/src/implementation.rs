@@ -1,4 +1,7 @@
+use thruput_erc20_if::{Amount, ERC20Client};
+use thruput_sdk::exn::NoneIfMissing;
 use thruput_sdk::storage::Value;
+use thruput_sdk::types::genesis_addresses::ADDRESS_NATIVE_TOKEN;
 use thruput_sdk::*;
 
 #[contract_exception]
@@ -12,6 +15,8 @@ pub enum ProbeError {
 pub struct ReplacementProbe {
     /// Written by ordinary operations, never exclusively.
     marker: Value<u32>,
+    /// Written and read explicitly, to show which state each code sees.
+    saved: Value<u32>,
 }
 
 #[contract(throws = ProbeError, client = ReplacementProbeClient)]
@@ -66,5 +71,19 @@ impl ReplacementProbe {
     #[contract(effect = "readOnly")]
     pub fn hash_of(&self, address: ContractAddress) -> Option<SHA256Hash> {
         get_contract_hash(&address)
+    }
+
+    pub fn save(&mut self, value: u32) {
+        self.saved.set(&value);
+    }
+
+    #[contract(effect = "readOnly")]
+    pub fn saved(&self) -> Option<u32> {
+        self.saved.try_get().none_if_missing()
+    }
+
+    /// Send native token from this contract's own balance.
+    pub fn send(&mut self, receiver: ContractAddress, amount: Amount) {
+        ERC20Client::new(&ADDRESS_NATIVE_TOKEN).transfer(&receiver, amount);
     }
 }

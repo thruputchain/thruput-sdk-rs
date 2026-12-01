@@ -79,6 +79,11 @@ pub fn deploy_contract(
 /// `get_current_contract_hash`.) The last replacement request in a particular
 /// transaction supersedes any previous ones.
 ///
+/// Only the code changes. The contract keeps its address, its storage
+/// (including writes made by the old code in the replacement's block) and its
+/// native-token balance. State that other contracts keep about the address,
+/// such as token allowances, is unaffected.
+///
 /// The request takes effect only if the calling transaction commits and is
 /// included in the current block. Replacement requests made by different
 /// transactions in the same block conflict with each other, but not with other

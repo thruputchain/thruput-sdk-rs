@@ -122,6 +122,7 @@ dependencies = [
  "code_replacement",
  "code_replacement_b",
  "code_replacement_c",
+ "thruput-erc20-if",
  "thruput-sdk",
 ]
 
@@ -130,6 +131,7 @@ name = "code_replacement_b"
 version = "0.4.0"
 dependencies = [
  "code_replacement_b",
+ "thruput-erc20-if",
  "thruput-sdk",
 ]
 
@@ -138,6 +140,7 @@ name = "code_replacement_c"
 version = "0.4.0"
 dependencies = [
  "code_replacement_c",
+ "thruput-erc20-if",
  "thruput-sdk",
 ]
 

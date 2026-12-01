@@ -5,7 +5,11 @@
 
 use code_replacement::*;
 use std::panic::UnwindSafe;
+use thruput_erc20_if::ERC20Client;
 use thruput_sdk::sys::SyscallErrorCode;
+use thruput_sdk::types::genesis_addresses::{
+    ADDRESS_GENESIS_ROOT, ADDRESS_NATIVE_TOKEN,
+};
 use thruput_sdk::*;
 
 /// Declares a `#[test]` running each named body here with `$setup`.
@@ -15,6 +19,7 @@ macro_rules! code_replacement_tests {
             $setup;
             deployments_are_visible_from_the_next_block,
             replacement_applies_from_the_next_block_only,
+            state_carries_over_to_the_new_code,
             the_last_request_in_a_transaction_supersedes_earlier_ones,
             requests_from_different_transactions_in_a_block_conflict,
             requests_do_not_conflict_with_other_operations,
@@ -89,6 +94,26 @@ impl Fx {
 
     fn advance(&self) {
         self.env.advance_block();
+    }
+
+    fn balance(&self, of: ContractAddress) -> i128 {
+        self.env
+            .transact(|tx| {
+                tx.call(&nobody()).run(move || {
+                    ERC20Client::new(&ADDRESS_NATIVE_TOKEN).get_balance_of(&of)
+                })
+            })
+            .assert_return_as()
+    }
+
+    fn mint(&self, to: ContractAddress, amount: i128) {
+        self.env
+            .transact(|tx| {
+                tx.call(&ADDRESS_GENESIS_ROOT).run(move || {
+                    ERC20Client::new(&ADDRESS_NATIVE_TOKEN).mint(&to, amount)
+                })
+            })
+            .assert_success();
     }
 
     fn call<T: WriteXDR>(
@@ -177,6 +202,32 @@ pub fn replacement_applies_from_the_next_block_only(setup: Setup) {
     assert_eq!(f.hash(p), f.b);
     // Another contract with the old code is unaffected.
     assert_eq!(f.hash(f.q), f.a);
+}
+
+pub fn state_carries_over_to_the_new_code(setup: Setup) {
+    let f = Fx::new(setup);
+    let (p, b) = (f.p, f.b);
+    f.mint(p, 100);
+    f.call(p, |p| p.save(7)).assert_success();
+    f.advance();
+
+    committed(f.reserve(p, move |p| p.replace(b)));
+    // A write by the old code in the replacement block also carries over.
+    committed(f.reserve(p, |p| p.save(8)));
+    f.advance();
+
+    // Same address, storage and native balance; only the code changed.
+    assert_eq!(f.variant(p), 2);
+    assert_eq!(
+        f.call(p, |p| p.saved()).assert_return_as::<Option<u32>>(),
+        Some(8)
+    );
+    assert_eq!(f.balance(p), 100);
+    // The new code can spend the balance.
+    f.call(p, |p| p.send(nobody(), 40)).assert_success();
+    f.advance();
+    assert_eq!(f.balance(p), 60);
+    assert_eq!(f.balance(nobody()), 40);
 }
 
 pub fn the_last_request_in_a_transaction_supersedes_earlier_ones(

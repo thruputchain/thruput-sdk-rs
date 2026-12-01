@@ -13,7 +13,7 @@ edition.workspace = true
 
 [features]
 entrypoints = []
-dev = ["thruput-sdk/dev"]
+dev = ["thruput-sdk/dev", "thruput-erc20-if/dev"]
 
 [lib]
 crate-type = ["rlib"]
@@ -27,6 +27,7 @@ required-features = ["entrypoints"]
 
 [dependencies]
 thruput-sdk = { workspace = true }
+thruput-erc20-if = { workspace = true }
 
 [dev-dependencies]
 code_replacement = { path = ".", features = ["dev"] }
