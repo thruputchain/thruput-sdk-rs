@@ -338,17 +338,9 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
                         "`version` on a trait impl is not allowed; remove it to inherit the trait's version",
                     ));
                 }
+                // Only `returns` is accepted on a trait impl's methods.
+                contract::trait_impl_return_overrides(item)?;
                 for impl_item in &item.items {
-                    if let syn::ImplItem::Fn(method) = impl_item {
-                        for attr in &method.attrs {
-                            if attr.path().is_ident("contract") {
-                                return Err(syn::Error::new_spanned(
-                                    attr,
-                                    "method effects are defined by the interface trait; declare the effect on the trait method instead",
-                                ));
-                            }
-                        }
-                    }
                     let ident = match impl_item {
                         syn::ImplItem::Const(item) => &item.ident,
                         syn::ImplItem::Fn(item) => &item.sig.ident,
@@ -600,6 +592,92 @@ mod tests {
                 apply_with_config(&item, &parse_config("")).unwrap_err();
             assert!(error.to_string().contains(expected), "{error}");
         }
+    }
+
+    #[test]
+    fn returns_is_only_for_trait_impl_methods() {
+        for (item, expected) in [
+            (
+                syn::parse_quote! {
+                    impl Example {
+                        #[contract(returns = Signed<Grant>)]
+                        pub fn issue(&mut self) -> Signed<Opaque> { todo!() }
+                    }
+                },
+                "allowed only on a method of a `#[contract] impl Trait for Type`",
+            ),
+            (
+                syn::parse_quote! {
+                    pub trait Example {
+                        #[contract(returns = Signed<Grant>)]
+                        fn issue(&mut self) -> Signed<Opaque>;
+                    }
+                },
+                "allowed only on a method of a `#[contract] impl Trait for Type`",
+            ),
+            (
+                syn::parse_quote! {
+                    impl Example for Contract {
+                        #[contract(returns = Signed<Grant>, returns = Signed<Other>)]
+                        fn issue(&mut self) -> Signed<Opaque> { todo!() }
+                    }
+                },
+                "duplicate `returns` declaration",
+            ),
+            (
+                syn::parse_quote! {
+                    impl Example for Contract {
+                        #[contract(result = Signed<Grant>)]
+                        fn issue(&mut self) -> Signed<Opaque> { todo!() }
+                    }
+                },
+                "expected `returns = Signed<T>`",
+            ),
+        ] {
+            let error =
+                apply_with_config(&item, &parse_config("")).unwrap_err();
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn trait_impl_returns_reaches_spec_and_annotation_is_stripped() {
+        let item: syn::Item = syn::parse_quote! {
+            impl Example for Contract {
+                #[contract(returns = Signed<Grant>)]
+                fn issue(&mut self) -> Signed<Opaque> { todo!() }
+            }
+        };
+        let output = apply_with_config(&item, &parse_config(""))
+            .unwrap()
+            .to_string();
+        // The recorded type replaces the trait's return, and is anchored.
+        assert!(
+            output.contains("(\"issue\" , < Signed < Grant > as"),
+            "{output}"
+        );
+        assert!(
+            output.contains("< Signed < Grant > as :: thruput_sdk :: __contract_spec :: ContractTypeRefSpec > :: __THRUPUT_SPEC_ANCHOR_ROOT"),
+            "{output}"
+        );
+        assert!(!output.contains("contract (returns"), "{output}");
+    }
+
+    #[test]
+    fn trait_impl_returns_matches_a_raw_identifier_by_its_plain_name() {
+        let item: syn::Item = syn::parse_quote! {
+            impl Example for Contract {
+                #[contract(returns = Signed<Grant>)]
+                fn r#issue(&mut self) -> Signed<Opaque> { todo!() }
+            }
+        };
+        let output = apply_with_config(&item, &parse_config(""))
+            .unwrap()
+            .to_string();
+        assert!(
+            output.contains("(\"issue\" , < Signed < Grant > as"),
+            "{output}"
+        );
     }
 
     #[test]

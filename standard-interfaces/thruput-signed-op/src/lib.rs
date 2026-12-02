@@ -109,6 +109,12 @@ pub trait SignedOp {
     /// never expressed through the token. A refusal is a throw, so it
     /// consumes nothing: a refused operation stays submittable until it
     /// expires.
+    ///
+    /// The body and the token are opaque here, so put their types in the
+    /// implementing contract's spec: declare the request type that `op.body`
+    /// decodes as with `#[contract_type(export)]`, so a client can encode and
+    /// sign it, and, when every operation mints one grant type, record it with
+    /// `#[contract(returns = Signed<Grant>)]` on the implementation.
     fn execute_signed_op(
         &mut self,
         op: Operation,

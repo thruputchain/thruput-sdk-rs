@@ -569,6 +569,9 @@ pub fn method_effect_ident(
         .filter(|attr| attr.path().is_ident("contract"))
     {
         attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("returns") {
+                return Err(meta.error("`returns` is allowed only on a method of a `#[contract] impl Trait for Type`; elsewhere the signature is the recorded return type"));
+            }
             if !meta.path.is_ident("effect") {
                 return Err(meta.error("expected `effect = \"pure\"`, `\"readOnly\"`, or `\"stateChanging\"`"));
             }
@@ -587,6 +590,47 @@ pub fn method_effect_ident(
         })?;
     }
     Ok(effect)
+}
+
+/// The return types that a trait impl records in place of its trait's
+/// `Signed<Opaque>` returns, from `#[contract(returns = Signed<T>)]` on the
+/// impl's methods: `(method name, recorded type)`.
+///
+/// This is the only `#[contract]` declaration a trait impl method accepts.
+/// Whether the trait method returns `Signed<Opaque>`, and whether the type is
+/// `Signed<T>` with a concrete `T`, is checked in const eval, where the
+/// trait's method specs are known.
+pub fn trait_impl_return_overrides(
+    item: &ItemImpl,
+) -> Result<Vec<(Ident, Type)>> {
+    let mut overrides: Vec<(Ident, Type)> = Vec::new();
+    for impl_item in &item.items {
+        let ImplItem::Fn(method) = impl_item else {
+            continue;
+        };
+        for attr in method
+            .attrs
+            .iter()
+            .filter(|a| a.path().is_ident("contract"))
+        {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("effect") {
+                    return Err(meta.error("method effects are defined by the interface trait; declare the effect on the trait method instead"));
+                }
+                if !meta.path.is_ident("returns") {
+                    return Err(meta.error("expected `returns = Signed<T>`"));
+                }
+                let name = &method.sig.ident;
+                if overrides.iter().any(|(existing, _)| existing == name) {
+                    return Err(meta.error("duplicate `returns` declaration"));
+                }
+                let ty: Type = meta.value()?.parse()?;
+                overrides.push((name.clone(), ty));
+                Ok(())
+            })?;
+        }
+    }
+    Ok(overrides)
 }
 
 pub fn method_anchor_tokens(

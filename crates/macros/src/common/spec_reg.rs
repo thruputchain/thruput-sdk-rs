@@ -2,7 +2,7 @@ use super::config::Config;
 use super::contract::{
     ConfiguredContract, ContractSrc, Method, effective_interface_name,
     method_anchor_tokens, method_arg_spec_tokens, method_return_spec_token,
-    throws_anchor_tokens, throws_spec_tokens,
+    throws_anchor_tokens, throws_spec_tokens, trait_impl_return_overrides,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -32,8 +32,10 @@ pub fn generate_impl_raw_spec_fragments(
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_THROWS },
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_EMITS },
         );
-        let method_fragments =
-            generate_trait_method_fragments_tokens(self_ty, trait_path);
+        let overrides = trait_impl_return_overrides(item)?;
+        let method_fragments = generate_trait_method_fragments_tokens(
+            self_ty, trait_path, &overrides,
+        );
         let event_fragments =
             generate_trait_event_fragments_tokens(self_ty, trait_path);
         // This impl anchors the interface, so the trait's candidate spec
@@ -44,11 +46,15 @@ pub fn generate_impl_raw_spec_fragments(
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_FULL_VERSION },
             declared_by,
         );
-        let anchor_roots = vec![
+        let mut anchor_roots = vec![
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_THROW_ANCHOR_ROOT },
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_EVENT_ANCHOR_ROOT },
             quote! { <#self_ty as #trait_path>::__THRUPUT_IFACE_METHOD_ANCHOR_ROOT },
         ];
+        // A recorded return type's definitions must reach the spec too.
+        anchor_roots.extend(overrides.iter().map(|(_, ty)| {
+            quote! { <#ty as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::__THRUPUT_SPEC_ANCHOR_ROOT }
+        }));
         let anchor_root =
             emit_root_anchor_tokens(&entrypoints_cfg(), &anchor_roots)
                 .unwrap_or_else(|| quote! {});
@@ -252,17 +258,80 @@ pub fn generate_trait_raw_spec_fragments(
 /// `generate_trait_event_fragments_tokens`: the fragments are concatenated
 /// into a single raw byte array in const eval. Because the method specs come
 /// from the trait — not the impl's signatures — an impl that renames a
-/// parameter cannot diverge the spec, and the trait-side and impl-side
-/// fragments are identical (so they dedupe when both land in one artifact).
+/// parameter cannot diverge the spec. The one exception is
+/// `#[contract(returns = Signed<T>)]`, which records `T` in place of the
+/// trait method's `Signed<Opaque>` return.
 fn generate_trait_method_fragments_tokens(
     self_ty: &syn::Type,
     trait_path: &syn::Path,
+    overrides: &[(syn::Ident, syn::Type)],
 ) -> TokenStream {
+    // A raw identifier names the same method as its plain form, and the
+    // spec names methods by the plain form.
+    let name_of = |name: &syn::Ident| {
+        let name = name.to_string();
+        name.strip_prefix("r#").unwrap_or(&name).to_owned()
+    };
+    // One check per override, spanned on its type so an error points at it.
+    // Not gated on the guest target, so a native build reports misuse too.
+    let checks = overrides.iter().map(|(name, ty)| {
+        let name = name_of(name);
+        quote::quote_spanned! {syn::spanned::Spanned::span(ty)=>
+            const _: () = {
+                let methods = <#self_ty as #trait_path>::__THRUPUT_IFACE_METHODS;
+                let mut i = 0;
+                while i < methods.len() {
+                    if ::thruput_sdk::internal::const_str_eq(methods[i].name, #name)
+                        && !matches!(
+                            methods[i].return_type,
+                            ::thruput_sdk::__contract_spec::ContractTypeView::SignedToken(None)
+                        )
+                    {
+                        panic!("`returns` applies only to a trait method that returns `Signed<Opaque>`");
+                    }
+                    i += 1;
+                }
+                if !matches!(
+                    <#ty as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::INFO.ty,
+                    ::thruput_sdk::__contract_spec::ContractTypeView::SignedToken(Some(_))
+                ) {
+                    panic!("`returns` must name `Signed<T>` with a concrete payload type `T`");
+                }
+            };
+        }
+    });
+    let checks = quote! { #(#checks)* };
+    let override_names = overrides.iter().map(|(name, _)| name_of(name));
+    let override_types = overrides.iter().map(|(_, ty)| ty);
+    // The method as this impl records it: the override's type in place of
+    // the trait's return. The checks above guarantee the override is valid.
+    let methods = quote! {
+        const OVERRIDES: &[(&str, ::thruput_sdk::__contract_spec::ContractTypeView<'static>)] = &[
+            #((#override_names, <#override_types as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::INFO.ty)),*
+        ];
+        const fn recorded(
+            method: ::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>,
+        ) -> ::thruput_sdk::__contract_spec::ContractSpecMethodView<'static> {
+            let mut i = 0;
+            while i < OVERRIDES.len() {
+                if ::thruput_sdk::internal::const_str_eq(method.name, OVERRIDES[i].0) {
+                    return ::thruput_sdk::__contract_spec::ContractSpecMethodView {
+                        return_type: OVERRIDES[i].1,
+                        ..method
+                    };
+                }
+                i += 1;
+            }
+            method
+        }
+    };
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     quote! {
+        #checks
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
+            #methods
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
                 <#self_ty as #trait_path>::__THRUPUT_IFACE_METHODS;
             const NAME: &str = <#self_ty as #trait_path>::__THRUPUT_IFACE_NAME;
@@ -280,7 +349,7 @@ fn generate_trait_method_fragments_tokens(
                             interface_name: NAME,
                             interface_version: VERS,
                             declared_by: DECLARED_BY,
-                            method: METHODS[i],
+                            method: recorded(METHODS[i]),
                         },
                     )
                     .const_txs_size();
@@ -306,7 +375,7 @@ fn generate_trait_method_fragments_tokens(
                             interface_name: NAME,
                             interface_version: VERS,
                             declared_by: DECLARED_BY,
-                            method: METHODS[i],
+                            method: recorded(METHODS[i]),
                         },
                     )
                     .const_write_txs(&mut w);

@@ -491,6 +491,9 @@ bypass.
 - [`mod@signer`] holds the token vocabulary: `Signed<Opaque>` for a token whose
   payload type is not yet known, `Signed::assume` to reinterpret one, and
   `AssumeTokens` to destructure a `Vec<Signed<Opaque>>` into a typed tuple.
+  When a trait method returns `Signed<Opaque>` but an implementation always
+  mints one payload type, `#[contract(returns = Signed<T>)]` on the
+  implementation's method records `T` in the contract's spec.
 - [`get_auth_claim`] reads the current transaction's `AuthClaim`; for a
   contract acting as an account, [`set_address_required_weight`],
   [`add_address_public_key`], and [`remove_address_public_key`] declare the

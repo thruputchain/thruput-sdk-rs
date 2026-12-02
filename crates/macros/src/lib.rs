@@ -199,6 +199,30 @@ pub fn hash_to_array(item: TokenStream) -> TokenStream {
 /// declared effects. Metadata does not change entrypoint IDs, execution
 /// paths, authorization, gas accounting, or whether a call can fail.
 ///
+/// # Recorded token payload types
+///
+/// A trait method that returns `Signed<Opaque>` hides the payload type from
+/// the spec, so a client cannot type the token. When an implementation always
+/// mints one payload type, record it with `#[contract(returns = Signed<T>)]`
+/// on the trait impl's method:
+///
+/// ```ignore
+/// #[contract]
+/// impl SignedOp for GrantWallet {
+///     #[contract(returns = Signed<Grant>)]
+///     fn execute_signed_op(&mut self, op: Operation, signature: &Ed25519Signature) -> Signed<Opaque> {
+///         // ...
+///     }
+/// }
+/// ```
+///
+/// The Rust signature stays `Signed<Opaque>`; only this contract's spec
+/// records `Signed<Grant>`, and includes `Grant`. The trait's
+/// spec does not change. The build fails if the trait method does not return
+/// `Signed<Opaque>`, or if the type is not `Signed<T>` with a payload type.
+/// This is an author declaration: the contract must mint a token with that
+/// payload. A method that mints more than one payload type keeps `Opaque`.
+///
 /// # Limitations
 ///
 /// Generic parameters — including explicit lifetime parameters — are not
@@ -422,6 +446,11 @@ pub fn derive_event(input: TokenStream) -> TokenStream {
 /// `name = "..."` renames the type in the spec: it replaces the final segment
 /// of the type's spec id, and may not contain `::` (the module path is always
 /// the one the type is declared in).
+///
+/// `export` keeps the type in the spec even when no method, event, or
+/// exception names it. Use it for a type that a method
+/// decodes from bytes, such as the request body of a `SignedOp`
+/// implementation, so a client can encode it from the spec.
 #[proc_macro_attribute]
 pub fn contract_type(
     attr_args: TokenStream,
