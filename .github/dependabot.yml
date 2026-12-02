@@ -9,6 +9,7 @@ updates:
       - /fixtures/cross_crate_collision
       - /fixtures/dup_entrypoint_neg
       - /fixtures/multi_root_collision
+      - /fixtures/returns_neg
       - /fixtures/versioned_interface_v2
       - /gnaw
     schedule:

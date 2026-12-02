@@ -35,7 +35,7 @@ type DeleteAllowanceGrantPreimage =
     <DeleteAllowanceGrant as MintableType>::Preimage;
 
 /// The body the owner signs: which grant the wallet should mint.
-#[contract_type]
+#[contract_type(export)]
 pub enum WalletRequest {
     /// Mint a [`PermitGrant`]: a transfer or allowance of up to `amount`.
     Permit(PermitRequest) = 0,

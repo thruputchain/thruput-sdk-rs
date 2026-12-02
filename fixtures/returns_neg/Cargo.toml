@@ -1,0 +1,39 @@
+[package]
+name = "returns_neg"
+description = "Negative fixture: `#[contract(returns = ...)]` on a trait method that does not return Signed<Opaque>, and with a type that is not Signed<T>, must fail every build"
+version = "0.4.0"
+authors = ["Thruput Team"]
+license = "Apache-2.0"
+publish = false
+repository = "https://github.com/thruputchain/thruput-sdk-rs"
+homepage = "https://github.com/thruputchain/thruput-sdk-rs"
+keywords = ["thruput"]
+categories = ["blockchain"]
+edition = "2024"
+
+# Stand-alone workspace root: this fixture's HOST build fails in const eval
+# (deliberately), so it is excluded from the fixtures workspace, whose host
+# build must succeed. See [package.metadata.gnaw] for the check that owns it.
+[workspace]
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+[[bin]]
+name = "returns_neg"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-sdk = { path = "../../crates/sdk", version = "=0.65.0" }
+
+# The host build must fail with both `returns` errors. gnaw's
+# fixtures-negative:returns task builds it by name and checks for them.
+[package.metadata.gnaw]
+kind = "negative"

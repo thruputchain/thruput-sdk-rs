@@ -58,6 +58,7 @@ pub static GROUPS: &[Group] = &[
         members: &[
             "fixtures-negative:domain-collision",
             "fixtures-negative:dup-entrypoint",
+            "fixtures-negative:returns",
             "fixtures-negative:registry-stripped",
             "fixtures-negative:typedef-conflict",
             "fixtures-negative:event-signature-conflict",
@@ -171,6 +172,12 @@ pub static TASKS: &[Task] = &[
     )
     .needs(&["cli"])
     .after(&["fixtures-negative:registry-stripped"]),
+    Task::new(
+        "fixtures-negative:returns",
+        "Misused `#[contract(returns = ...)]` fails every build",
+        returns_misuse,
+    )
+    .needs(&["cli"]),
     Task::new(
         "fixtures-negative:typedef-conflict",
         "Two shapes for one type id fail the rv32 build",
@@ -499,6 +506,35 @@ fn dup_entrypoint(ctx: &mut Ctx) -> Result {
         expect_failure(ctx, &guest, "a duplicate symbol", |out| {
             out.contains("already defined") || out.contains("duplicate symbol")
         })
+    })
+}
+
+/// returns_neg puts `#[contract(returns = ...)]` on a trait method that does
+/// not return `Signed<Opaque>`, and names types that are not `Signed<T>` with
+/// a payload type (`u64`, and `Signed<Opaque>` itself). Both are checked in
+/// const eval, so the host and guest builds must each fail with both
+/// messages. The crate is outside the workspace and its kind is
+/// `negative`.
+fn returns_misuse(ctx: &mut Ctx) -> Result {
+    let dir = ctx.repo.fixtures().join("returns_neg");
+    const MESSAGES: [&str; 2] = [
+        "`returns` applies only to a trait method that returns `Signed<Opaque>`",
+        "`returns` must name `Signed<T>` with a concrete payload type `T`",
+    ];
+    let both =
+        |out: &str| MESSAGES.iter().all(|message| out.contains(message));
+    let host = ctx.cargo(&dir, "build").args(["--features", "dev"]);
+    ctx.step("host", |ctx| {
+        expect_failure(ctx, &host, "both `returns` errors", both)
+    })?;
+    let guest = ctx.cmd("thruput", &dir).args([
+        "build",
+        "--no-ui",
+        "-p",
+        "returns_neg",
+    ]);
+    ctx.step("guest", |ctx| {
+        expect_failure(ctx, &guest, "both `returns` errors", both)
     })
 }
 

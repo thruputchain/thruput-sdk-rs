@@ -107,6 +107,9 @@ exclude = [
     # cannot be a member of a workspace whose host build must succeed.
     # Exercised by gnaw's fixtures-negative:dup-entrypoint task.
     "dup_entrypoint_neg",
+    # Negative `returns` fixture: its HOST build fails in const eval. Exercised
+    # by gnaw's fixtures-negative:returns task.
+    "returns_neg",
 ]
 
 [workspace.package]

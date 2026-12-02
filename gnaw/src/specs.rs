@@ -186,10 +186,26 @@ pub static SPECS: &[Spec] = &[
             HasId("TransferAuth"),
         ],
     },
-    // `Signed<Opaque>` has an erased (null) preimage.
+    // `#[contract(returns = Signed<u64>)]` records the payload type in place
+    // of the trait's `Signed<Opaque>`, and the exported request type is in
+    // the spec although no signature names it.
     Spec {
         contract: "signed_op_wallet",
-        checks: &[Has(r#""kind":"signed_token","preimage":null"#)],
+        checks: &[
+            Has(r#""kind":"signed_token","preimage":{"kind":"u64"}"#),
+            Lacks(r#""kind":"signed_token","preimage":null"#),
+            HasId("Grant"),
+        ],
+    },
+    // A wallet that mints two grant types keeps the trait's `Signed<Opaque>`,
+    // which has an erased (null) preimage. Its exported request type is in
+    // the spec.
+    Spec {
+        contract: "permit_wallet",
+        checks: &[
+            Has(r#""kind":"signed_token","preimage":null"#),
+            HasId("WalletRequest"),
+        ],
     },
     // Cross-crate event shaking: event_shaking_subset implements only the
     // `Adopted` trait from event_shaking_if; `Orphan` is never implemented.

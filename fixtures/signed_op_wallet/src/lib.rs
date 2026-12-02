@@ -20,7 +20,8 @@ use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
 
 /// What the owner signs: mint one token carrying `amount` for the caller.
-#[contract_type]
+/// Exported, so a client can encode and sign it from the spec.
+#[contract_type(export)]
 pub struct Grant {
     pub amount: u64,
 }
@@ -69,6 +70,8 @@ impl SignedOpWallet {
 
 #[contract]
 impl SignedOp for SignedOpWallet {
+    // The token's payload is the granted amount, so the spec records it.
+    #[contract(returns = Signed<u64>)]
     fn execute_signed_op(
         &mut self,
         op: Operation,
