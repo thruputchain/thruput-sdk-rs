@@ -501,6 +501,7 @@ version = "0.65.0"
 dependencies = [
  "sha2",
  "syn",
+ "thruput-remote",
  "thruput-xdr",
  "thruput-xdrs",
 ]
@@ -545,6 +546,13 @@ dependencies = [
  "thruput-trace",
  "thruput-xdr",
  "thruput-xdr-common",
+ "thruput-xdrs",
+]
+
+[[package]]
+name = "thruput-remote"
+version = "0.1.0"
+dependencies = [
  "thruput-xdrs",
 ]
 
