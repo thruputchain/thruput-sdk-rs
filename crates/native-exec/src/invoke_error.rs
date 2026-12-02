@@ -277,40 +277,46 @@ where
 {
     Box::new(move || {
         let w = wrapped.clone();
-        let result = panic::catch_unwind(w);
+        invoke_outcome(panic::catch_unwind(w))
+    })
+}
 
-        match result {
-            Ok(_) => thruput_sys::ForeignInvokeResult {
-                panic: InvokeErrorCode::None.0,
-            },
-            Err(err) => {
-                if let Some(my_error) = err.downcast_ref::<InvokeError>() {
-                    return thruput_sys::ForeignInvokeResult {
-                        panic: my_error.error_type.0,
-                    };
-                }
-                if is_panic_hook_active() {
-                    // An ordinary panic out of contract code; the hook
-                    // already printed it. Deterministic failure of this
-                    // invocation.
-                    //
-                    // Drop the hook's record rather than leave it for some
-                    // later frame to take: this catch site cannot attribute
-                    // a message (it has no frame in hand), but it did catch
-                    // the panic, so every catch site takes what it caught
-                    // and a stale record cannot outlive its panic.
-                    drop(take_hooked_panic());
-                    return thruput_sys::ForeignInvokeResult {
-                        panic: InvokeErrorCode::Deterministic.0,
-                    };
-                }
-                eprintln!("unrecoverable error: {:?}", err);
-                thruput_sys::ForeignInvokeResult {
-                    panic: InvokeErrorCode::Unrecoverable.0,
-                }
+/// The invocation result for a body run under `catch_unwind`: success, or a
+/// failure classified as [`invoke_wrapper`] classifies it.
+pub(crate) fn invoke_outcome(
+    result: std::thread::Result<()>,
+) -> thruput_sys::ForeignInvokeResult {
+    match result {
+        Ok(_) => thruput_sys::ForeignInvokeResult {
+            panic: InvokeErrorCode::None.0,
+        },
+        Err(err) => {
+            if let Some(my_error) = err.downcast_ref::<InvokeError>() {
+                return thruput_sys::ForeignInvokeResult {
+                    panic: my_error.error_type.0,
+                };
+            }
+            if is_panic_hook_active() {
+                // An ordinary panic out of contract code; the hook
+                // already printed it. Deterministic failure of this
+                // invocation.
+                //
+                // Drop the hook's record rather than leave it for some
+                // later frame to take: this catch site cannot attribute
+                // a message (it has no frame in hand), but it did catch
+                // the panic, so every catch site takes what it caught
+                // and a stale record cannot outlive its panic.
+                drop(take_hooked_panic());
+                return thruput_sys::ForeignInvokeResult {
+                    panic: InvokeErrorCode::Deterministic.0,
+                };
+            }
+            eprintln!("unrecoverable error: {:?}", err);
+            thruput_sys::ForeignInvokeResult {
+                panic: InvokeErrorCode::Unrecoverable.0,
             }
         }
-    })
+    }
 }
 
 #[cfg(test)]

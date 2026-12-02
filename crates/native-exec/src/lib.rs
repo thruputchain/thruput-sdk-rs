@@ -35,6 +35,7 @@ pub mod invoke_error;
 pub use host_fn_error::perform_mocked_syscall;
 /// Mock contracts: native closures registered as contract entrypoints.
 pub mod mock_contract;
+pub mod mock_router;
 /// The mocked transaction handler and its invocation-frame state machine.
 pub mod mock_transaction_handler;
 /// The chain's execution parameters, and a builder for non-default ones.

@@ -1,5 +1,6 @@
 use crate::frame_result::FrameResult;
 use crate::mock_contract::{MockContract, MockContractInner};
+use crate::mock_router::{MockDispatch, MockRouter};
 use crate::mock_transaction_handler::MockTransactionHandler;
 use crate::test_environment_builder::TestEnvironmentBuilder;
 use crate::transact_result::TransactResult;
@@ -8,6 +9,7 @@ use core::ffi::c_void;
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 use thruput_storage_cost::StorageCostModel;
 use thruput_sys::FFIErrorCode;
 use thruput_trace::ffi_enums::InvokeErrorCode;
@@ -52,6 +54,7 @@ pub(crate) struct TestEnvironmentInner {
     pub(crate) contract_context: RuntimeContextWrapper,
     mock_contract_index: i32,
     contracts: Vec<*mut MockContractInner>, // owns these contracts
+    dispatch: Arc<MockDispatch>,
 }
 
 /// An in-process Thruput instance for testing contracts natively.
@@ -100,20 +103,61 @@ unsafe extern "C" fn trampoline(
 
     let method: ContractEntrypointID = method.to_be_bytes().into();
 
+    // Mark this thread as running a contract body for the call. The body may
+    // resume on a pool thread rather than the one that activated the panic
+    // hook, and this is the point where the right thread is known without
+    // guessing: it is the one calling the router and the entrypoint.
+    let _in_body = crate::invoke_error::PanicHookGuard::enter();
+
+    let inner = unsafe { &*c };
+    let Some(router) = inner.dispatch.router() else {
+        return dispatch_method(inner, method);
+    };
+    let routed =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            router.enter(inner.hash())
+        }));
+    let target = match routed {
+        Ok(target) => target,
+        Err(err) => return crate::invoke_error::invoke_outcome(Err(err)),
+    };
+    let routed = if target == *inner.hash() {
+        Some(c)
+    } else {
+        inner.dispatch.get(&target)
+    };
+    let result = match routed {
+        Some(target) => dispatch_method(unsafe { &*target }, method),
+        None => {
+            eprintln!(
+                "mock router chose code {target:?}, which is not a mock \
+                 registered in this environment"
+            );
+            thruput_sys::ForeignInvokeResult {
+                panic: InvokeErrorCode::Deterministic.0,
+            }
+        }
+    };
+    let exited =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            router.exit()
+        }));
+    match exited {
+        Ok(()) => result,
+        Err(err) => crate::invoke_error::invoke_outcome(Err(err)),
+    }
+}
+
+fn dispatch_method(
+    c: &MockContractInner,
+    method: ContractEntrypointID,
+) -> thruput_sys::ForeignInvokeResult {
     // Undefined method: run the registered fallback if there is one (see
     // `MockContract::register_unknown_method`), otherwise fail the frame
     // deterministically — the native analog of the rv32 dispatcher's
     // `ebreak`.
-    match unsafe { (*c).get_func(method).or_else(|| (*c).get_unknown_func()) }
-    {
-        Some(x) => {
-            // Mark this thread as running a contract body for the call. The
-            // body may resume on a pool thread rather than the one that
-            // activated the panic hook, and this is the point where the right
-            // thread is known without guessing: it is the one calling `x`.
-            let _in_body = crate::invoke_error::PanicHookGuard::enter();
-            x()
-        }
+    match c.get_func(method).or_else(|| c.get_unknown_func()) {
+        Some(x) => x(),
         None => thruput_sys::ForeignInvokeResult {
             panic: InvokeErrorCode::Deterministic.0,
         },
@@ -323,6 +367,7 @@ impl TestEnvironmentInner {
             contract_context: RuntimeContextWrapper::new(),
             mock_contract_index: 0,
             contracts: vec![],
+            dispatch: Arc::default(),
         }
     }
 
@@ -493,9 +538,12 @@ impl TestEnvironmentInner {
     /// or by being attached as one of the newly created contracts
     /// on a SignedTransaction.
     pub fn add_contract(&mut self) -> *mut MockContractInner {
-        let out: *mut MockContractInner = Box::into_raw(Box::new(
-            MockContractInner::new(self.mock_contract_index),
-        ));
+        let out: *mut MockContractInner =
+            Box::into_raw(Box::new(MockContractInner::new(
+                self.mock_contract_index,
+                self.dispatch.clone(),
+            )));
+        self.dispatch.add(unsafe { (*out).hash() }, out);
 
         let new_id = self.mock_contract_index;
 
@@ -749,6 +797,23 @@ impl TestEnvironment {
         addr: &ContractAddress,
     ) -> Option<AddressAuthData> {
         self.inner.borrow().db.get_snapshot_auth_data(addr)
+    }
+
+    /// Route every later call into a mock contract through `router`, which
+    /// chooses the registered mock whose entrypoints run it. See
+    /// [`MockRouter`]. Replaces any router already installed.
+    pub fn set_mock_router(
+        self: &TestEnvironmentHandle,
+        router: impl MockRouter + 'static,
+    ) {
+        let router: Arc<dyn MockRouter> = Arc::new(router);
+        self.inner.borrow().dispatch.set_router(Some(router));
+    }
+
+    /// Remove the installed [`MockRouter`], if any: calls run the mock
+    /// deployed at their address again.
+    pub fn clear_mock_router(self: &TestEnvironmentHandle) {
+        self.inner.borrow().dispatch.set_router(None);
     }
 
     /// Internal: create an empty mock contract. Use `register_mock` (or the

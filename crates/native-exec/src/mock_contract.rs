@@ -1,11 +1,13 @@
 use crate::test_environment::TestEnvironment;
 
 use crate::invoke_error::invoke_wrapper;
+use crate::mock_router::MockDispatch;
 use sha2::{Digest, Sha256};
 use std::boxed::Box;
 use std::collections::HashMap;
 use std::panic::UnwindSafe;
 use std::rc::Rc;
+use std::sync::Arc;
 use thruput_xdr::contract::Contract;
 use thruput_xdr::contract::ContractEntrypointID;
 use thruput_xdr::types::ContractAddress;
@@ -30,6 +32,8 @@ pub(crate) struct MockContractInner {
     unknown: Option<
         Box<dyn Fn() -> thruput_sys::ForeignInvokeResult + Send + Sync>,
     >,
+    /// The environment's mock table and router, consulted on each call.
+    pub(crate) dispatch: Arc<MockDispatch>,
 }
 
 /// Handle to a mock contract registered in a [`TestEnvironment`]: a
@@ -137,7 +141,7 @@ impl MockContract {
 
 impl MockContractInner {
     /// Create the backing storage for mock contract number `n`.
-    pub fn new(n: i32) -> Self {
+    pub(crate) fn new(n: i32, dispatch: Arc<MockDispatch>) -> Self {
         let mut hasher = Sha256::new();
         let contract = i32_to_contract(n);
         hasher.update(txs::encode(&contract).unwrap());
@@ -147,7 +151,13 @@ impl MockContractInner {
             hash: result.into(),
             funcs: HashMap::new(),
             unknown: None,
+            dispatch,
         }
+    }
+
+    /// This mock's contract hash.
+    pub(crate) fn hash(&self) -> &SHA256Hash {
+        &self.hash
     }
 
     /// The registered entrypoint for `method`, if any.

@@ -16,6 +16,7 @@ mod mock_public {
         // `FaultInfo::location` and `TransactResult::fault_panic`.
         invoke_error::{InvokeError, PanicLocation, PanicRecord},
         mock_contract::MockContract,
+        mock_router::MockRouter,
         mock_transaction_handler::{
             MockTransactionConfig, MockTransactionHandler,
         },
