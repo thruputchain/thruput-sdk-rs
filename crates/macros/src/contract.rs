@@ -652,10 +652,13 @@ mod tests {
             .unwrap()
             .to_string();
         // The recorded type replaces the trait's return, and is anchored.
-        assert!(
-            output.contains("(\"issue\" , < Signed < Grant > as"),
-            "{output}"
-        );
+        // Either spelling of the trait's method name matches.
+        for name in ["\"issue\"", "\"r#issue\""] {
+            assert!(
+                output.contains(&format!("(method . name , {name})")),
+                "{output}"
+            );
+        }
         assert!(
             output.contains("< Signed < Grant > as :: thruput_sdk :: __contract_spec :: ContractTypeRefSpec > :: __THRUPUT_SPEC_ANCHOR_ROOT"),
             "{output}"
@@ -664,7 +667,7 @@ mod tests {
     }
 
     #[test]
-    fn trait_impl_returns_matches_a_raw_identifier_by_its_plain_name() {
+    fn trait_impl_returns_matches_both_spellings_of_a_raw_identifier() {
         let item: syn::Item = syn::parse_quote! {
             impl Example for Contract {
                 #[contract(returns = Signed<Grant>)]
@@ -674,10 +677,13 @@ mod tests {
         let output = apply_with_config(&item, &parse_config(""))
             .unwrap()
             .to_string();
-        assert!(
-            output.contains("(\"issue\" , < Signed < Grant > as"),
-            "{output}"
-        );
+        // Either spelling of the trait's method name matches.
+        for name in ["\"issue\"", "\"r#issue\""] {
+            assert!(
+                output.contains(&format!("(method . name , {name})")),
+                "{output}"
+            );
+        }
     }
 
     #[test]

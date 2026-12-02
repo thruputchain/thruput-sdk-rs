@@ -1,12 +1,16 @@
 //! Negative `#[contract(returns = ...)]` fixture.
 //!
 //! A trait impl may record `Signed<T>` in place of its trait method's
-//! `Signed<Opaque>` return. Both misuses below must fail the build, on the
-//! host as well as the guest, in const eval:
+//! `Signed<Opaque>` return. Each misuse below must fail the build with its
+//! own error, which names the method, on the host as well as the guest, in
+//! const eval:
 //!
 //! - `returns` on a trait method that does not return `Signed<Opaque>`;
-//! - `returns` with a type that is not `Signed<T>` with a payload type,
-//!   including `Signed<Opaque>` itself.
+//! - `returns` with a type that is not `Signed<T>` with a payload type:
+//!   `u64`, and `Signed<Opaque>` itself.
+//!
+//! `raw_names` is valid and must report no error: its method is a raw
+//! identifier, which the spec spells `r#mint`.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 
@@ -47,6 +51,26 @@ pub mod still_opaque {
     impl Reissue for Issuer {
         #[contract(returns = Signed<Opaque>)]
         fn reissue() -> Signed<Opaque> {
+            unimplemented!()
+        }
+    }
+}
+
+pub mod raw_names {
+    use thruput_sdk::signer::{Opaque, Signed};
+    use thruput_sdk::*;
+
+    pub struct Issuer;
+
+    #[contract]
+    pub trait Mint {
+        fn r#mint() -> Signed<Opaque>;
+    }
+
+    #[contract]
+    impl Mint for Issuer {
+        #[contract(returns = Signed<u64>)]
+        fn r#mint() -> Signed<Opaque> {
             unimplemented!()
         }
     }

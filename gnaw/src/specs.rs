@@ -186,14 +186,19 @@ pub static SPECS: &[Spec] = &[
             HasId("TransferAuth"),
         ],
     },
-    // `#[contract(returns = Signed<u64>)]` records the payload type in place
-    // of the trait's `Signed<Opaque>`, and the exported request type is in
-    // the spec although no signature names it.
+    // `#[contract(returns = Signed<Allowance>)]` records the payload type in
+    // place of the trait's `Signed<Opaque>`, and keeps `Allowance` and its
+    // field type `Source`, which nothing else names. The exported request
+    // type is in the spec although no signature names it.
     Spec {
         contract: "signed_op_wallet",
         checks: &[
-            Has(r#""kind":"signed_token","preimage":{"kind":"u64"}"#),
+            Matches(
+                r#""kind":"signed_token","preimage":\{"kind":"named","name":\{[^}]*"declared":"Allowance""#,
+            ),
             Lacks(r#""kind":"signed_token","preimage":null"#),
+            HasId("Allowance"),
+            HasId("Source"),
             HasId("Grant"),
         ],
     },

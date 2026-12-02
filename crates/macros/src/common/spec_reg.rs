@@ -266,62 +266,77 @@ fn generate_trait_method_fragments_tokens(
     trait_path: &syn::Path,
     overrides: &[(syn::Ident, syn::Type)],
 ) -> TokenStream {
-    // A raw identifier names the same method as its plain form, and the
-    // spec names methods by the plain form.
-    let name_of = |name: &syn::Ident| {
+    // The spec keeps the trait's spelling of a method name, which can be
+    // `r#name`, so match both spellings.
+    let spellings = |name: &syn::Ident| {
         let name = name.to_string();
-        name.strip_prefix("r#").unwrap_or(&name).to_owned()
+        let plain = name.strip_prefix("r#").unwrap_or(&name).to_owned();
+        (format!("r#{plain}"), plain)
     };
-    // One check per override, spanned on its type so an error points at it.
-    // Not gated on the guest target, so a native build reports misuse too.
+    let matches = |method: TokenStream, name: &syn::Ident| {
+        let (raw, plain) = spellings(name);
+        quote! {
+            (::thruput_sdk::internal::const_str_eq(#method, #plain)
+                || ::thruput_sdk::internal::const_str_eq(#method, #raw))
+        }
+    };
+    // One check per override, spanned on its type so an error points at it
+    // and names the method. Not gated on the guest target, so a native build
+    // reports misuse too.
     let checks = overrides.iter().map(|(name, ty)| {
-        let name = name_of(name);
+        let plain = spellings(name).1;
+        let is_method = matches(quote!(methods[i].name), name);
+        let missing = format!("`returns` on `{plain}`: the trait has no method `{plain}`");
+        let not_opaque = format!(
+            "`returns` on `{plain}`: the trait method does not return `Signed<Opaque>`"
+        );
+        let not_signed = format!(
+            "`returns` on `{plain}`: the type is not `Signed<T>` with a concrete payload type `T`"
+        );
         quote::quote_spanned! {syn::spanned::Spanned::span(ty)=>
             const _: () = {
                 let methods = <#self_ty as #trait_path>::__THRUPUT_IFACE_METHODS;
                 let mut i = 0;
-                while i < methods.len() {
-                    if ::thruput_sdk::internal::const_str_eq(methods[i].name, #name)
-                        && !matches!(
-                            methods[i].return_type,
-                            ::thruput_sdk::__contract_spec::ContractTypeView::SignedToken(None)
-                        )
-                    {
-                        panic!("`returns` applies only to a trait method that returns `Signed<Opaque>`");
-                    }
+                while i < methods.len() && !#is_method {
                     i += 1;
+                }
+                if i == methods.len() {
+                    panic!(#missing);
+                }
+                if !matches!(
+                    methods[i].return_type,
+                    ::thruput_sdk::__contract_spec::ContractTypeView::SignedToken(None)
+                ) {
+                    panic!(#not_opaque);
                 }
                 if !matches!(
                     <#ty as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::INFO.ty,
                     ::thruput_sdk::__contract_spec::ContractTypeView::SignedToken(Some(_))
                 ) {
-                    panic!("`returns` must name `Signed<T>` with a concrete payload type `T`");
+                    panic!(#not_signed);
                 }
             };
         }
     });
     let checks = quote! { #(#checks)* };
-    let override_names = overrides.iter().map(|(name, _)| name_of(name));
+    let is_override = overrides
+        .iter()
+        .map(|(name, _)| matches(quote!(method.name), name));
     let override_types = overrides.iter().map(|(_, ty)| ty);
     // The method as this impl records it: the override's type in place of
     // the trait's return. The checks above guarantee the override is valid.
     let methods = quote! {
-        const OVERRIDES: &[(&str, ::thruput_sdk::__contract_spec::ContractTypeView<'static>)] = &[
-            #((#override_names, <#override_types as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::INFO.ty)),*
-        ];
         const fn recorded(
             method: ::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>,
         ) -> ::thruput_sdk::__contract_spec::ContractSpecMethodView<'static> {
-            let mut i = 0;
-            while i < OVERRIDES.len() {
-                if ::thruput_sdk::internal::const_str_eq(method.name, OVERRIDES[i].0) {
+            #(
+                if #is_override {
                     return ::thruput_sdk::__contract_spec::ContractSpecMethodView {
-                        return_type: OVERRIDES[i].1,
+                        return_type: <#override_types as ::thruput_sdk::__contract_spec::ContractTypeRefSpec>::INFO.ty,
                         ..method
                     };
                 }
-                i += 1;
-            }
+            )*
             method
         }
     };

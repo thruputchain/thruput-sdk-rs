@@ -11,13 +11,13 @@
 
 thruput_sdk::declare_mock_contract!();
 
-use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
-use thruput_sdk::mintable::AuthTokenPreimage;
+use thruput_sdk::mintable::{AuthTokenPreimage, MintableType};
 use thruput_sdk::signer::{Opaque, Signed};
 use thruput_sdk::storage::Value;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
+use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 
 /// What the owner signs: mint one token carrying `amount` for the caller.
 /// Exported, so a client can encode and sign it from the spec.
@@ -25,6 +25,25 @@ use thruput_sdk::*;
 pub struct Grant {
     pub amount: u64,
 }
+
+/// The token's payload: the granted amount, and the operation that granted
+/// it. Only the `returns` declaration on `execute_signed_op` names it, so
+/// that is what puts it, and `Source`, in the spec.
+#[contract_type]
+pub struct Allowance {
+    pub amount: u64,
+    pub source: Source,
+}
+
+/// The operation that granted an [`Allowance`].
+#[contract_type]
+pub struct Source {
+    pub block_expiry_height: BlockHeight,
+    pub nonce: u64,
+}
+
+type AllowancePreimage = <Allowance as MintableType>::Preimage;
+type SourcePreimage = <Source as MintableType>::Preimage;
 
 #[contract_exception]
 #[non_exhaustive]
@@ -70,8 +89,7 @@ impl SignedOpWallet {
 
 #[contract]
 impl SignedOp for SignedOpWallet {
-    // The token's payload is the granted amount, so the spec records it.
-    #[contract(returns = Signed<u64>)]
+    #[contract(returns = Signed<Allowance>)]
     fn execute_signed_op(
         &mut self,
         op: Operation,
@@ -84,11 +102,18 @@ impl SignedOp for SignedOpWallet {
         let grant: Grant =
             self.replay.consume(&op, signature, &self.owner.get());
 
-        let node =
-            thruput_sdk::mintable::build_auth_token_node::<u64>(AuthTokenPreimage {
+        let node = thruput_sdk::mintable::build_auth_token_node::<Allowance>(
+            AuthTokenPreimage {
                 consumer: get_caller(),
-                data: grant.amount,
-            });
+                data: AllowancePreimage {
+                    amount: grant.amount,
+                    source: SourcePreimage {
+                        block_expiry_height: op.block_expiry_height,
+                        nonce: op.nonce,
+                    },
+                },
+            },
+        );
         thruput_sdk::signer::mint_opaque_auth_token(
             thruput_sdk::block::get_block_height(),
             &thruput_sdk::mintable::encode_auth_token_node(&node),

@@ -20,13 +20,13 @@ thruput_sdk::declare_mock_contract!();
 use thruput_erc20_permit_if::{
     DeleteAllowanceGrant, DeleteAllowanceRequest, PermitGrant, PermitRequest,
 };
-use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 use thruput_sdk::mintable::{AuthTokenPreimage, MintableType};
 use thruput_sdk::signer::{Opaque, Signed};
 use thruput_sdk::storage::Value;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
+use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 
 /// What goes into a grant mint: `#[contract_type]` generates a preimage mirror
 /// of every mintable type, and these name them.
@@ -150,14 +150,14 @@ impl SignedOp for PermitWallet {
                 )
             }
             WalletRequest::DeleteAllowance(request) => {
-                thruput_sdk::mintable::build_auth_token_node::<DeleteAllowanceGrant>(
-                    AuthTokenPreimage {
-                        consumer: request.token,
-                        data: DeleteAllowanceGrantPreimage {
-                            spender: request.spender,
-                        },
+                thruput_sdk::mintable::build_auth_token_node::<
+                    DeleteAllowanceGrant,
+                >(AuthTokenPreimage {
+                    consumer: request.token,
+                    data: DeleteAllowanceGrantPreimage {
+                        spender: request.spender,
                     },
-                )
+                })
             }
         };
 

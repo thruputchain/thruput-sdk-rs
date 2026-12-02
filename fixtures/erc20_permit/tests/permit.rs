@@ -22,14 +22,14 @@ use erc20_permit::{
     DeleteAllowanceGrant, DeleteAllowanceRequest, ERC20Client, ERC20Error,
     ERC20PermitClient, ERC20PermitError, PermitGrant, PermitRequest,
 };
-use thruput_domain_separator::SignedOp as SignedOpPreimage;
-use thruput_signed_op_if::{Operation, SignedOpClient, SignedOpError};
 use permit_wallet::{PermitWalletClient, WalletRequest};
+use thruput_domain_separator::SignedOp as SignedOpPreimage;
 use thruput_sdk::signer::Signed;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::xdr::BytesM;
 use thruput_sdk::*;
+use thruput_signed_op_if::{Operation, SignedOpClient, SignedOpError};
 
 const ALICE_SEED: [u8; 32] = [0x11; 32];
 const MALLORY_SEED: [u8; 32] = [0x22; 32];
@@ -112,7 +112,8 @@ fn setup() -> thruput_sdk::TestEnvironmentHandle {
 /// place the syscall answers.
 fn current_height(env: &thruput_sdk::TestEnvironmentHandle) -> BlockHeight {
     let result = env.transact(|tx| {
-        tx.call(&token_address()).run(thruput_sdk::block::get_block_height)
+        tx.call(&token_address())
+            .run(thruput_sdk::block::get_block_height)
     });
     result.assert_success();
     result.assert_return_as::<BlockHeight>()
@@ -147,7 +148,9 @@ fn sign(
     let op = Operation {
         block_expiry_height: expiry,
         nonce,
-        body: BytesM(thruput_sdk::xdr::cxs::encode(body).expect("encoding the body")),
+        body: BytesM(
+            thruput_sdk::xdr::cxs::encode(body).expect("encoding the body"),
+        ),
     };
     (op, Ed25519Signature::from(key.sign(&preimage).to_bytes()))
 }
@@ -243,7 +246,10 @@ macro_rules! assert_wallet_refuses {
     }};
 }
 
-fn balance_of(env: &thruput_sdk::TestEnvironmentHandle, who: ContractAddress) -> i128 {
+fn balance_of(
+    env: &thruput_sdk::TestEnvironmentHandle,
+    who: ContractAddress,
+) -> i128 {
     let result = env.transact(|tx| {
         tx.call(&admin()).run(move || {
             ERC20Client::new(&token_address()).get_balance_of(&who)
@@ -881,9 +887,9 @@ fn a_transfer_signed_for_another_network_is_refused() {
     let expiry = current_height(&env) + HORIZON;
     let (op, _) = alice_permit_until(expiry.clone());
     let preimage = SignedOpPreimage {
-        network: thruput_sdk::types::NetworkHash::new(thruput_sdk::types::SHA256Hash::new(
-            [0; 32],
-        )),
+        network: thruput_sdk::types::NetworkHash::new(
+            thruput_sdk::types::SHA256Hash::new([0; 32]),
+        ),
         verifying_contract: wallet_address(),
         uniquifier: Uniquifier {
             block_expiry_height: expiry,

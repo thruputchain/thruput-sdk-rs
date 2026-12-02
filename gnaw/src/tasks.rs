@@ -511,21 +511,32 @@ fn dup_entrypoint(ctx: &mut Ctx) -> Result {
 
 /// returns_neg puts `#[contract(returns = ...)]` on a trait method that does
 /// not return `Signed<Opaque>`, and names types that are not `Signed<T>` with
-/// a payload type (`u64`, and `Signed<Opaque>` itself). Both are checked in
-/// const eval, so the host and guest builds must each fail with both
-/// messages. The crate is outside the workspace and its kind is
+/// a payload type (`u64`, and `Signed<Opaque>` itself). Each is checked in
+/// const eval with an error that names its method, so the host and guest
+/// builds must each fail with all three. Its valid raw-identifier method must
+/// report nothing. The crate is outside the workspace and its kind is
 /// `negative`.
 fn returns_misuse(ctx: &mut Ctx) -> Result {
     let dir = ctx.repo.fixtures().join("returns_neg");
-    const MESSAGES: [&str; 2] = [
-        "`returns` applies only to a trait method that returns `Signed<Opaque>`",
-        "`returns` must name `Signed<T>` with a concrete payload type `T`",
+    // Each misuse names its method, so one case cannot hide another.
+    const MESSAGES: [&str; 3] = [
+        "`returns` on `count`: the trait method does not return `Signed<Opaque>`",
+        "`returns` on `reissue`: the type is not `Signed<T>`",
+        "`returns` on `issue`: the type is not `Signed<T>`",
     ];
-    let both =
-        |out: &str| MESSAGES.iter().all(|message| out.contains(message));
+    // The raw identifier in `raw_names` is valid.
+    let expected = |out: &str| {
+        MESSAGES.iter().all(|message| out.contains(message))
+            && !out.contains("`returns` on `mint`")
+    };
     let host = ctx.cargo(&dir, "build").args(["--features", "dev"]);
     ctx.step("host", |ctx| {
-        expect_failure(ctx, &host, "both `returns` errors", both)
+        expect_failure(
+            ctx,
+            &host,
+            "each `returns` error, and only those",
+            expected,
+        )
     })?;
     let guest = ctx.cmd("thruput", &dir).args([
         "build",
@@ -534,7 +545,12 @@ fn returns_misuse(ctx: &mut Ctx) -> Result {
         "returns_neg",
     ]);
     ctx.step("guest", |ctx| {
-        expect_failure(ctx, &guest, "both `returns` errors", both)
+        expect_failure(
+            ctx,
+            &guest,
+            "each `returns` error, and only those",
+            expected,
+        )
     })
 }
 

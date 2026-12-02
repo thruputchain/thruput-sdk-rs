@@ -7,14 +7,14 @@
 //! across blocks it is a consumed pair.
 
 use ed25519_dalek::{Signer, SigningKey};
+use signed_op_wallet::{Allowance, Grant, SignedOpWalletClient};
 use thruput_domain_separator::SignedOp as SignedOpPreimage;
-use thruput_signed_op::{Operation, SignedOpClient, SignedOpError};
 use thruput_sdk::signer::Signed;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::xdr::BytesM;
 use thruput_sdk::*;
-use signed_op_wallet::{Grant, SignedOpWalletClient};
+use thruput_signed_op::{Operation, SignedOpClient, SignedOpError};
 
 const ALICE_SEED: [u8; 32] = [0x11; 32];
 const MALLORY_SEED: [u8; 32] = [0x22; 32];
@@ -50,8 +50,9 @@ fn setup() -> thruput_sdk::TestEnvironmentHandle {
 }
 
 fn current_height(env: &thruput_sdk::TestEnvironmentHandle) -> BlockHeight {
-    let result = env
-        .transact(|tx| tx.call(&wallet()).run(thruput_sdk::block::get_block_height));
+    let result = env.transact(|tx| {
+        tx.call(&wallet()).run(thruput_sdk::block::get_block_height)
+    });
     result.assert_success();
     result.assert_return_as::<BlockHeight>()
 }
@@ -76,7 +77,9 @@ fn sign(
     let op = Operation {
         block_expiry_height: uniquifier.block_expiry_height,
         nonce: uniquifier.nonce,
-        body: BytesM(thruput_sdk::xdr::cxs::encode(body).expect("encoding the body")),
+        body: BytesM(
+            thruput_sdk::xdr::cxs::encode(body).expect("encoding the body"),
+        ),
     };
     (op, Ed25519Signature::from(key.sign(&preimage).to_bytes()))
 }
@@ -110,13 +113,18 @@ fn submit(
     op: Operation,
     signature: Ed25519Signature,
 ) -> thruput_sdk::TransactResult {
+    let source = (op.block_expiry_height, op.nonce);
     env.transact(|tx| {
         tx.call(&submitter()).run(move || {
-            let token: Signed<u64> = SignedOpClient::new(&wallet())
+            let token: Signed<Allowance> = SignedOpClient::new(&wallet())
                 .execute_signed_op(op, &signature)
                 .assume();
-            let (amount, minter) = token.consume();
-            assert_eq!(amount, AMOUNT);
+            let (allowance, minter) = token.consume();
+            assert_eq!(allowance.amount, AMOUNT);
+            assert_eq!(
+                (allowance.source.block_expiry_height, allowance.source.nonce),
+                source
+            );
             assert_eq!(minter, wallet());
         })
     })
