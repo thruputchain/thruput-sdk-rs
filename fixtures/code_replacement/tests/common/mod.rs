@@ -17,14 +17,14 @@ macro_rules! code_replacement_tests {
     ($setup:path) => {
         code_replacement_tests!(
             $setup;
-            deployments_are_visible_from_the_next_block,
-            replacement_applies_from_the_next_block_only,
+            deployments_are_visible_in_their_transaction_and_from_the_next_block,
+            replacement_applies_to_later_calls_in_its_transaction,
+            the_requesting_call_cannot_be_reentered,
             state_carries_over_to_the_new_code,
             the_last_request_in_a_transaction_supersedes_earlier_ones,
             requests_from_different_transactions_in_a_block_conflict,
             requests_do_not_conflict_with_other_operations,
             requests_that_do_not_commit_have_no_effect,
-            the_current_hash_is_unavailable_in_the_deploying_transaction,
             unavailable_code_is_rejected_as_deploy_contract_rejects_it
         );
     };
@@ -127,6 +127,16 @@ impl Fx {
         })
     }
 
+    /// Several calls in one transaction from `nobody`.
+    fn within<T>(&self, f: impl FnOnce() -> T + UnwindSafe) -> T
+    where
+        T: WriteXDR + ReadXDROwned,
+    {
+        self.env
+            .transact(|tx| tx.call(&nobody()).run(f))
+            .assert_return_as()
+    }
+
     /// Execute successfully, then try to commit in the open block.
     fn reserve<T: WriteXDR>(
         &self,
@@ -168,11 +178,28 @@ fn excluded(r: TryCommitResult) {
     );
 }
 
-pub fn deployments_are_visible_from_the_next_block(setup: Setup) {
+pub fn deployments_are_visible_in_their_transaction_and_from_the_next_block(
+    setup: Setup,
+) {
     let f = Fx::deploy(setup);
-    let p = f.p;
-    // The committed snapshot does not yet contain `p`.
+    let (p, q, a) = (f.p, f.q, f.a);
+    // Other transactions in the deploying block do not see `p`.
     assert_eq!(f.hash_of(p), None);
+    // In its deploying transaction, a new contract knows its code, and so do
+    // other contracts.
+    let r = f.env.transact(|tx| {
+        tx.call(&deployer()).run(move || {
+            let probe = deploy_contract(&SHA256Hash::new([3; 32]), &a);
+            (
+                ReplacementProbeClient::new(&probe).current_hash(),
+                ReplacementProbeClient::new(&q).hash_of(probe),
+            )
+        })
+    });
+    assert_eq!(
+        r.assert_return_as::<(SHA256Hash, Option<SHA256Hash>)>(),
+        (a, Some(a))
+    );
     f.advance();
     assert_eq!(f.hash(p), f.a);
     assert_eq!(f.hash_of(p), Some(f.a));
@@ -181,19 +208,26 @@ pub fn deployments_are_visible_from_the_next_block(setup: Setup) {
     assert_eq!(f.hash_of(nobody()), None);
 }
 
-pub fn replacement_applies_from_the_next_block_only(setup: Setup) {
+pub fn replacement_applies_to_later_calls_in_its_transaction(setup: Setup) {
     let f = Fx::new(setup);
-    let (p, b) = (f.p, f.b);
-    // The requesting call, and the rest of its block, keep the current code.
-    let r = f.call(p, move |p| p.replace(b));
-    assert_eq!(r.assert_return_as::<SHA256Hash>(), f.a);
+    let (p, q, a, b) = (f.p, f.q, f.a, f.b);
+    let seen = f.within(move || {
+        // The requesting call finishes in the code it started with.
+        let during = ReplacementProbeClient::new(&p).replace(b);
+        // Later calls run the new code.
+        let after = ReplacementProbeClient::new(&p).current_hash();
+        let variant = ReplacementProbeClient::new(&p).variant();
+        let observed = ReplacementProbeClient::new(&q).hash_of(p);
+        (during, after, variant, observed)
+    });
+    assert_eq!(seen, (a, b, 2, Some(b)));
+    // Other transactions in the block keep the old code.
     assert_eq!(f.hash(p), f.a);
     assert_eq!(f.hash_of(p), Some(f.a));
     assert_eq!(f.variant(p), 1);
     f.advance();
     assert_eq!(f.hash(p), f.b);
     assert_eq!(f.hash_of(p), Some(f.b));
-    // The new code runs.
     assert_eq!(f.variant(p), 2);
     // The replaced contract still runs, keeps its address, and the request
     // applies once.
@@ -204,6 +238,21 @@ pub fn replacement_applies_from_the_next_block_only(setup: Setup) {
     assert_eq!(f.hash(f.q), f.a);
 }
 
+pub fn the_requesting_call_cannot_be_reentered(setup: Setup) {
+    // Thruput refuses re-entrance, so no call runs the new code at an
+    // address while the old code's call there is open, although
+    // `get_contract_hash` already reports the new code.
+    let f = Fx::new(setup);
+    let (p, q, b) = (f.p, f.q, f.b);
+    let r = f.call(p, move |p| p.replace_then_reenter(b, q));
+    assert_eq!(
+        r.assert_return_as::<(bool, SHA256Hash, Option<SHA256Hash>)>(),
+        (false, f.a, Some(f.b))
+    );
+    f.advance();
+    assert_eq!(f.hash(p), f.b);
+}
+
 pub fn state_carries_over_to_the_new_code(setup: Setup) {
     let f = Fx::new(setup);
     let (p, b) = (f.p, f.b);
@@ -211,21 +260,28 @@ pub fn state_carries_over_to_the_new_code(setup: Setup) {
     f.call(p, |p| p.save(7)).assert_success();
     f.advance();
 
-    committed(f.reserve(p, move |p| p.replace(b)));
-    // A write by the old code in the replacement block also carries over.
-    committed(f.reserve(p, |p| p.save(8)));
+    // In the replacing transaction, the new code reads what the old code
+    // wrote there, and holds and can spend the same balance.
+    let seen = f.within(move || {
+        let p = ReplacementProbeClient::new(&p);
+        p.save(8);
+        p.replace(b);
+        let seen = (p.variant(), p.saved());
+        p.send(nobody(), 40);
+        seen
+    });
+    assert_eq!(seen, (2, Some(8)));
+    // A write by the old code in another transaction of the replacement
+    // block also carries over.
+    committed(f.reserve(p, |p| p.save(9)));
     f.advance();
 
     // Same address, storage and native balance; only the code changed.
     assert_eq!(f.variant(p), 2);
     assert_eq!(
         f.call(p, |p| p.saved()).assert_return_as::<Option<u32>>(),
-        Some(8)
+        Some(9)
     );
-    assert_eq!(f.balance(p), 100);
-    // The new code can spend the balance.
-    f.call(p, |p| p.send(nobody(), 40)).assert_success();
-    f.advance();
     assert_eq!(f.balance(p), 60);
     assert_eq!(f.balance(nobody()), 40);
 }
@@ -235,7 +291,11 @@ pub fn the_last_request_in_a_transaction_supersedes_earlier_ones(
 ) {
     let f = Fx::new(setup);
     let (p, b, c) = (f.p, f.b, f.c);
-    f.call(p, move |p| p.replace_twice(b, c)).assert_success();
+    let after = f.within(move || {
+        ReplacementProbeClient::new(&p).replace_twice(b, c);
+        ReplacementProbeClient::new(&p).variant()
+    });
+    assert_eq!(after, 3);
     f.advance();
     assert_eq!(f.hash(p), f.c);
     assert_eq!(f.variant(p), 3);
@@ -270,7 +330,7 @@ pub fn requests_do_not_conflict_with_other_operations(setup: Setup) {
 
 pub fn requests_that_do_not_commit_have_no_effect(setup: Setup) {
     let f = Fx::new(setup);
-    let (p, q, b, c) = (f.p, f.q, f.b, f.c);
+    let (p, q, a, b, c) = (f.p, f.q, f.a, f.b, f.c);
     // The requesting transaction aborts.
     assert_eq!(
         f.call(p, move |p| p.replace_then_throw(b))
@@ -278,34 +338,20 @@ pub fn requests_that_do_not_commit_have_no_effect(setup: Setup) {
         ProbeError::Thrown
     );
     // The requesting call aborts, but its caller catches that and commits.
-    let r = f.call(p, move |p| p.replace_in_caught_call(q, c));
-    r.assert_success();
-    assert!(r.assert_return_as::<bool>());
+    // Later calls in that transaction keep the old code.
+    let (caught, after) = f.within(move || {
+        let caught =
+            ReplacementProbeClient::new(&p).replace_in_caught_call(q, c);
+        (caught, ReplacementProbeClient::new(&q).current_hash())
+    });
+    assert!(caught);
+    assert_eq!(after, a);
     // The requesting transaction executes but is excluded at commit.
     committed(f.reserve(q, move |q| q.replace(b)));
     excluded(f.reserve(q, move |q| q.replace(c)));
     f.advance();
     assert_eq!(f.hash(p), f.a);
     assert_eq!(f.hash(q), f.b);
-}
-
-pub fn the_current_hash_is_unavailable_in_the_deploying_transaction(
-    setup: Setup,
-) {
-    let f = Fx::new(setup);
-    let (a, q) = (f.a, f.q);
-    let r = f.env.transact(|tx| {
-        tx.call(&deployer()).run(move || {
-            let probe = deploy_contract(&SHA256Hash::new([3; 32]), &a);
-            // Other contracts do not see it in the committed snapshot either.
-            assert_eq!(ReplacementProbeClient::new(&q).hash_of(probe), None);
-            ReplacementProbeClient::new(&probe).current_hash()
-        })
-    });
-    assert_eq!(
-        r.assert_abort_as::<LibraryExn>(),
-        LibraryExn::CurrentContractNotCommitted
-    );
 }
 
 pub fn unavailable_code_is_rejected_as_deploy_contract_rejects_it(

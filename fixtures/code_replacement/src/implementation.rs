@@ -52,6 +52,32 @@ impl ReplacementProbe {
             .is_err()
     }
 
+    /// Request a replacement, then have `via` try to call back into this
+    /// address before this call returns. Returns whether `via` could, this
+    /// call's code afterwards, and this address's code as `get_contract_hash`
+    /// reports it.
+    pub fn replace_then_reenter(
+        &mut self,
+        code: SHA256Hash,
+        via: ContractAddress,
+    ) -> (bool, SHA256Hash, Option<SHA256Hash>) {
+        replace_current_contract(&code);
+        let reentered =
+            ReplacementProbeClient::new(&via).can_call(get_current_address());
+        (
+            reentered,
+            get_current_contract_hash(),
+            get_contract_hash(&get_current_address()),
+        )
+    }
+
+    /// Whether a call into `target` succeeds now.
+    pub fn can_call(&self, target: ContractAddress) -> bool {
+        ReplacementProbeClient::new(&target)
+            .try_current_hash()
+            .is_ok()
+    }
+
     /// The variant of the code that is running.
     #[contract(effect = "readOnly")]
     pub fn variant(&self) -> u32 {

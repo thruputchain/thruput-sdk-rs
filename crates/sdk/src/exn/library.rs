@@ -123,17 +123,6 @@ pub enum LibraryExn {
         error("no entrypoint on this contract matches the invoked method")
     )]
     UnknownMethod = 13,
-
-    /// The current contract has no code hash in the committed snapshot:
-    /// it is running in the transaction that deploys it.
-    ///
-    /// Thrown by
-    /// [`get_current_contract_hash`](crate::get_current_contract_hash).
-    #[cfg_attr(
-        not(target_arch = "riscv32"),
-        error("the current contract is not yet in the committed snapshot")
-    )]
-    CurrentContractNotCommitted = 14,
 }
 
 impl From<HandlingError> for LibraryExn {
