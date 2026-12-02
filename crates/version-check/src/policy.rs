@@ -67,6 +67,14 @@ pub const PROTOCOL_CRATES: &[&str] = &[
 /// In-repo pins that are not `=`.
 pub const OPERATOR_EXCEPTIONS: &[OperatorException] = &[
     OperatorException {
+        manifest_prefix: "Cargo.toml",
+        dep: "thruput-remote",
+        op: Op::Caret,
+        reason: "remote proxies and invokers meet through this crate across \
+                 SDK releases, so every SDK must accept any 0.1.x of it; an \
+                 exact pin would split them into incompatible copies",
+    },
+    OperatorException {
         manifest_prefix: "standard-interfaces/",
         dep: "thruput-sdk",
         op: Op::Caret,
@@ -105,6 +113,11 @@ pub const OPERATOR_EXCEPTIONS: &[OperatorException] = &[
 /// Packages allowed to write a literal `version` instead of inheriting the
 /// workspace version.
 pub const OWN_VERSION_EXCEPTIONS: &[Named] = &[
+    Named {
+        name: "thruput-remote",
+        reason: "the protocol-independent remote-invocation interface, on its \
+                 own version line so that it moves only when its API does",
+    },
     Named {
         name: "thruput-erc20-controls-if",
         reason: "standard interface with an independent version line, bumped \

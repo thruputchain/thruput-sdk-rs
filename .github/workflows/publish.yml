@@ -78,6 +78,13 @@ env:
     thruput-test-vectors
     thruput-rv32-runtime
     thruput-sdk
+  # Versioned independently of the workspace and published under its own
+  # `<crate>-v<version>` tag, before the workspace: thruput-contract-util
+  # depends on it, so crates.io must have it first. Its version moves only when
+  # its own API does, which is what lets proxies and invokers built against
+  # different SDK releases meet through it.
+  REMOTE_PACKAGES: >-
+    thruput-remote
   # Standard-interface crates and their implementation components: versioned
   # independently of the workspace, each published under its own
   # `<crate>-v<version>` tag. In dependency order: each implementation
@@ -172,7 +179,7 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          for package in $PRIMARY_PACKAGES $INTERFACE_PACKAGES $INTERFACE_DEPENDENT_PACKAGES; do
+          for package in $REMOTE_PACKAGES $PRIMARY_PACKAGES $INTERFACE_PACKAGES $INTERFACE_DEPENDENT_PACKAGES; do
             if cargo package --list --locked --package "$package" | grep '^tests/'; then
               echo "::error::$package would publish its tests/ directory"
               status=1
@@ -192,6 +199,7 @@ jobs:
           # depends on come first, in dependency order — dev-dependencies
           # included.
           vendor-workspace-deps:
+            thruput-remote
             thruput-storage-cost
             thruput-event
             thruput-exn
@@ -262,6 +270,7 @@ jobs:
           # workspace path deps here, so their offline packaging needs those
           # pre-vendored (after the primaries they depend on).
           vendor-workspace-deps:
+            thruput-remote
             thruput-storage-cost
             thruput-event
             thruput-exn
@@ -295,6 +304,19 @@ jobs:
         with:
           mode: check
           packages: ${{ env.PRIMARY_PACKAGES }} ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      # Like the interface crates below: its tag pre-exists whenever a
+      # release doesn't bump it, and skip-if-published then skips its tag and
+      # publish steps.
+      - name: Check thruput-remote release
+        id: check-remote
+        uses: thruputchain/actions/crates-io-publish@3e0d08d054591a349331ab57fe72197d6ccc0cf3
+        with:
+          mode: check
+          packages: thruput-remote
+          tag-prefix: 'thruput-remote-v'
+          on-existing-tag: 'skip-if-published'
           bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
 
       # Each interface crate's `<crate>-v<version>` tag legitimately
@@ -424,6 +446,15 @@ jobs:
           on-existing-tag: 'skip-if-published'
           bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
 
+      - name: Tag thruput-remote
+        if: ${{ inputs.dry_run == false && steps.check-remote.outputs.release == 'true' }}
+        id: tag-remote
+        uses: thruputchain/actions/cargo-release-tag@3e0d08d054591a349331ab57fe72197d6ccc0cf3
+        with:
+          packages: thruput-remote
+          tag-prefix: 'thruput-remote-v'
+          github-token: ${{ github.token }}
+
       # Tags HEAD as `v<version>` and pushes. Re-running on the release
       # commit passes (the push is a no-op).
       - name: Tag workspace release
@@ -541,6 +572,20 @@ jobs:
           packages: thruput-access-control
           tag-prefix: 'thruput-access-control-v'
           github-token: ${{ github.token }}
+
+      # Before the workspace, which depends on it: the publish steps resolve
+      # deps against crates.io.
+      - name: Publish thruput-remote
+        if: ${{ inputs.dry_run == false && steps.check-remote.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@3e0d08d054591a349331ab57fe72197d6ccc0cf3
+        with:
+          mode: publish
+          packages: thruput-remote
+          tag-prefix: 'thruput-remote-v'
+          git-tag: ${{ steps.tag-remote.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
 
       # Unlike the dry runs, the publish steps resolve deps against crates.io,
       # hence the dependency order: thruput-sdk (here) before the standard

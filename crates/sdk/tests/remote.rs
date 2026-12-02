@@ -57,13 +57,13 @@ struct Recorded<R> {
 impl Recorder {
     fn record<R, A: WriteXDR + ?Sized>(
         kind: &'static str,
-        target: &ContractAddress,
+        target: &[u8; 32],
         method: RemoteMethod,
         args: &A,
     ) -> Recorded<R> {
         Recorded {
             kind,
-            target: target.clone(),
+            target: ContractAddress::from(*target),
             method,
             calldata: cxs::encode(args).unwrap(),
             returns: PhantomData,
@@ -77,7 +77,7 @@ impl RemoteInvoker for Recorder {
 
     fn call<R: ReadXDROwned, A: WriteXDR + ?Sized>(
         &self,
-        target: &ContractAddress,
+        target: &[u8; 32],
         method: RemoteMethod,
         args: &A,
     ) -> Recorded<R> {
@@ -86,7 +86,7 @@ impl RemoteInvoker for Recorder {
 
     fn view<R: ReadXDROwned, A: WriteXDR + ?Sized>(
         &self,
-        target: &ContractAddress,
+        target: &[u8; 32],
         method: RemoteMethod,
         args: &A,
     ) -> Recorded<R> {
@@ -94,12 +94,13 @@ impl RemoteInvoker for Recorder {
     }
 }
 
-fn entrypoint(method: &str) -> contract::ContractEntrypointID {
+fn entrypoint(method: &str) -> [u8; 8] {
     contract_entrypoint_id(
         Some("Ledger"),
         "1.2.3",
         &NormalizedMethodSignature::new(method),
     )
+    .into_inner()
 }
 
 #[test]

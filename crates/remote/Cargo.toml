@@ -1,0 +1,19 @@
+[package]
+name = "thruput-remote"
+# An independent version line, not the workspace's: generated remote proxies
+# and the invokers that drive them meet through this crate, so it changes only
+# when the trait does. Any SDK and any invoker on the same 0.1.x then agree.
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+exclude.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thruput", "smart-contracts"]
+categories = ["cryptography::cryptocurrencies"]
+description = "The protocol-independent interface between generated remote proxies and off-chain invokers"
+
+[dependencies]
+xdrs = { workspace = true }

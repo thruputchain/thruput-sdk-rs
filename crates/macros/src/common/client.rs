@@ -350,7 +350,7 @@ fn generate_remote(
                         interface: #interface,
                         version: #iface_vers,
                         name: #name,
-                        entrypoint: #entrypoint,
+                        entrypoint: (#entrypoint).into_inner(),
                         effect: #effect,
                     },
                     &__thruput_args,

@@ -132,6 +132,9 @@ The current set:
 - Manifests under `standard-interfaces/` and `standard-impls/` caret-depend on
   `thruput-sdk` rather than pinning it, because the published interface and
   implementation-component crates are compatible with any SDK patch release.
+- `thruput-remote` declares its own version, and the workspace caret-depends on
+  it, because generated remote proxies and the invokers that drive them meet
+  through it across SDK releases: it moves only when its own API does.
 - The standard-interface crates (`thruput-erc20-controls-if`, `thruput-erc20-if`,
   `thruput-erc20-metadata-if`,
   `thruput-erc20-pausable-if`, `thruput-access-control-if`, `thruput-erc165-if`,

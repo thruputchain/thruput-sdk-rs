@@ -2,9 +2,7 @@
 
 use alloc::vec::Vec;
 
-use thruput_xdr::transaction::Transaction;
-use thruput_xdr::types::NetworkHash;
-use xdrs::WriteResult;
+use xdrs::{WriteResult, WriteXDR};
 
 use crate::TRANSACTION;
 
@@ -30,9 +28,17 @@ use crate::TRANSACTION;
 /// pre-hash here. It must match the C++ validator's
 /// `hogd::transaction_signature_preimage` byte for byte, or every signature is
 /// rejected.
-pub fn transaction_signature_preimage(
-    network_hash: &NetworkHash,
-    tx: &Transaction,
+///
+/// `tx` is the protocol's `Transaction`, from whichever `thruput-xdr` version
+/// the caller builds against, and `network_hash` is the bytes of its
+/// `NetworkHash` (a `&NetworkHash` converts in place). Neither is named here, so
+/// a signer built against one protocol version signs transactions built
+/// against another, as long as the transaction's encoding is the same. Passing
+/// anything other than a `Transaction` produces a preimage the validator never
+/// accepts.
+pub fn transaction_signature_preimage<T: WriteXDR + ?Sized>(
+    network_hash: &[u8; 32],
+    tx: &T,
 ) -> WriteResult<Vec<u8>> {
     let payload = xdrs::txs::encode(tx)?;
 
@@ -51,8 +57,10 @@ mod tests {
     use alloc::vec;
     use thruput_xdr::auth_claim::{AuthClaim, AuthClaim_source_address_claim};
     use thruput_xdr::contract::ContractEntrypointID;
-    use thruput_xdr::transaction::{Invocation, Uniquifier};
-    use thruput_xdr::types::{BlockHeight, ContractAddress, SHA256Hash};
+    use thruput_xdr::transaction::{Invocation, Transaction, Uniquifier};
+    use thruput_xdr::types::{
+        BlockHeight, ContractAddress, NetworkHash, SHA256Hash,
+    };
     use xdrs::{BytesM, VecM};
 
     fn sample_tx() -> Transaction {

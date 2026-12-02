@@ -26,6 +26,7 @@ default-members = [
     "crates/thruput-sys",
     "crates/macros",
     "crates/native-exec",
+    "crates/remote",
     "crates/sdk",
     "crates/spec-tool",
     "crates/storage-cost",
@@ -80,6 +81,8 @@ thruput-erc20-controls-if = { path = "standard-interfaces/thruput-erc20-controls
 thruput-sdk = { path = "crates/sdk", version = "=0.65.0" }
 thruput-macros = { path = "crates/macros", version = "=0.65.0" }
 thruput-contract-util = { path = "crates/contract-util" , version = "=0.65.0" }
+# A caret pin on its own version line: see crates/remote/Cargo.toml.
+thruput-remote = { path = "crates/remote", version = "0.1.0" }
 thruput-contract-spec = { path = "crates/contract-spec", version = "=0.65.0", default-features = false }
 thruput-native-exec = { path = "crates/native-exec" , version = "=0.65.0" }
 thruput-sys = { path = "crates/thruput-sys" , version = "=0.65.0" }
