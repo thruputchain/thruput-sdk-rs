@@ -11,13 +11,13 @@
 
 thruput_sdk::declare_mock_contract!();
 
+use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 use thruput_sdk::mintable::{AuthTokenPreimage, MintableType};
 use thruput_sdk::signer::{Opaque, Signed};
 use thruput_sdk::storage::Value;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
-use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 
 /// What the owner signs: mint one token carrying `amount` for the caller.
 /// Exported, so a client can encode and sign it from the spec.
