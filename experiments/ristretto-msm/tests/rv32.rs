@@ -7,7 +7,7 @@ fn run(check: fn(&ristretto_msm::RistrettoMsmClient)) {
     let contract = thruput_sdk::load_rv32_contract(&path);
     let env = thruput_sdk::TestEnvironment::no_cost();
     let code =
-        thruput_sdk::CodeHash::new(env.setup_create_contract(&contract));
+        thruput_sdk::ContractHash::new(env.setup_create_contract(&contract));
     env.transact(|tx| {
         tx.call(&thruput_sdk::ContractAddress::named("test"))
             .run(move || common::run(&code, check))

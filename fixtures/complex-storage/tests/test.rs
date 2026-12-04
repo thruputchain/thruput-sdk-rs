@@ -18,10 +18,10 @@ static NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("COMPLEX_STORAGE_NONCE"));
 
 /// Helper: set up the fibonacci contract in a test environment.
-fn setup() -> (TestEnvironmentHandle, CodeHash<ComplexStorageClient>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<ComplexStorageClient>) {
     let env = TestEnvironment::no_cost();
     let contract = complex_storage::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&contract);
+    let code = ContractHash::of_mock(&contract);
     (env, code)
 }
 

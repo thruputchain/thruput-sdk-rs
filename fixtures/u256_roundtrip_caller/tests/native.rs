@@ -12,10 +12,10 @@ static CALLER_NONCE: DeployNonce =
 #[test]
 fn u256_roundtrips_caller_to_callee_native() {
     let env = TestEnvironment::no_cost();
-    let callee_code = CodeHash::<u256_roundtrip::U256RoundtripClient>::of_mock(
+    let callee_code = ContractHash::<u256_roundtrip::U256RoundtripClient>::of_mock(
         &u256_roundtrip::register_mock_contract(&env),
     );
-    let caller_code = CodeHash::<U256RoundtripCallerClient>::of_mock(
+    let caller_code = ContractHash::<U256RoundtripCallerClient>::of_mock(
         &u256_roundtrip_caller::register_mock_contract(&env),
     );
 

@@ -66,7 +66,7 @@ fn setup() -> (TestEnvironmentHandle, ContractAddress) {
         .no_cost()
         .with_max_bytestring_len(4096)
         .build();
-    let code = CodeHash::<SchemeKeysClient>::of_mock(
+    let code = ContractHash::<SchemeKeysClient>::of_mock(
         &scheme_keys::register_mock_contract(&env),
     );
     // `Arc<Mutex<_>>` rather than a `Cell`: the body must be `UnwindSafe`.

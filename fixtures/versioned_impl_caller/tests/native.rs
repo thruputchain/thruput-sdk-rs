@@ -13,10 +13,10 @@ static CALLER_NONCE: DeployNonce =
 fn both_versions_work_caller_to_callee_native() {
     let env = TestEnvironment::no_cost();
     let callee_code =
-        CodeHash::<(adder_v1::AdderClient, adder_v2::AdderClient)>::of_mock(
+        ContractHash::<(adder_v1::AdderClient, adder_v2::AdderClient)>::of_mock(
             &versioned_impl::register_mock_contract(&env),
         );
-    let caller_code = CodeHash::<VersionedImplCallerClient>::of_mock(
+    let caller_code = ContractHash::<VersionedImplCallerClient>::of_mock(
         &versioned_impl_caller::register_mock_contract(&env),
     );
 

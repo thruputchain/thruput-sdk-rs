@@ -21,7 +21,7 @@ fn with_client(
 ) {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<IntDivisionClient>::new(
+    let code = ContractHash::<IntDivisionClient>::new(
         env.setup_create_contract(&contract),
     );
     env.transact(|tx| {

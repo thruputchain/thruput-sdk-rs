@@ -26,7 +26,7 @@ fn rv32_ok() {
 fn rv32_deploy() {
     let contract = thruput_sdk::load_rv32_contract(RV32_PATH);
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let code = CodeHash::<exceptions::Client>::new(
+    let code = ContractHash::<exceptions::Client>::new(
         env.setup_create_contract(&contract),
     );
 
@@ -42,7 +42,7 @@ fn rv32_deploy() {
 fn rv32_exceptions() {
     let contract = thruput_sdk::load_rv32_contract(RV32_PATH);
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let code = CodeHash::new(env.setup_create_contract(&contract));
+    let code = ContractHash::new(env.setup_create_contract(&contract));
 
     env.transact(|tx| {
         tx.call(&ContractAddress::named("test"))
@@ -55,7 +55,7 @@ fn rv32_exceptions() {
 fn rv32_panic() {
     let contract = thruput_sdk::load_rv32_contract(RV32_PATH);
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let code = CodeHash::new(env.setup_create_contract(&contract));
+    let code = ContractHash::new(env.setup_create_contract(&contract));
 
     env.transact(|tx| {
         tx.call(&ContractAddress::named("test"))

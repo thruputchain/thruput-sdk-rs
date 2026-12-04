@@ -15,13 +15,13 @@ fn check_classification(classify: impl Fn(u32) -> u32) {
     }
 }
 
-pub fn exn_catch_test(code: &CodeHash<ExnCatchClient>) {
+pub fn exn_catch_test(code: &ContractHash<ExnCatchClient>) {
     let client = code.deploy(&TEST_NONCE).client();
     let target = *code.deploy(&TEST_NONCE_2);
     check_classification(|which| client.classify(target, which));
 }
 
-pub fn exn_catch_mapped_test(code: &CodeHash<ExnCatchClient>) {
+pub fn exn_catch_mapped_test(code: &ContractHash<ExnCatchClient>) {
     let client = code.deploy(&TEST_NONCE).client();
     let target = *code.deploy(&TEST_NONCE_2);
     check_classification(|which| client.classify_mapped(target, which));

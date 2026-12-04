@@ -7,7 +7,7 @@ use thruput_sdk::*;
 pub static TEST_NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("EXCEPTIONS_TEST_NONCE"));
 
-pub fn exceptions_test(code: &CodeHash<Client>) {
+pub fn exceptions_test(code: &ContractHash<Client>) {
     // Deploy the contract under test
     let addr = code.deploy(&TEST_NONCE);
 
@@ -87,7 +87,7 @@ pub fn exceptions_test(code: &CodeHash<Client>) {
 }
 
 #[allow(unused)]
-pub fn panic_test(code: &CodeHash<Client>) {
+pub fn panic_test(code: &ContractHash<Client>) {
     //
     let addr = code.deploy(&TEST_NONCE);
     //

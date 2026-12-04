@@ -1,6 +1,6 @@
 use adder_v1::AdderClient as AdderV1Client;
 use adder_v2::AdderClient as AdderV2Client;
-use thruput_sdk::{CodeHash, ContractClient, DeployNonce, Named};
+use thruput_sdk::{ContractHash, ContractClient, DeployNonce, Named};
 
 #[test]
 fn both_versions_work_at_the_same_contract_address() {
@@ -10,7 +10,7 @@ fn both_versions_work_at_the_same_contract_address() {
 
     let env = thruput_sdk::TestEnvironment::no_cost();
     let contract = versioned_impl::register_mock_contract(&env);
-    let code = CodeHash::<(AdderV1Client, AdderV2Client)>::of_mock(&contract);
+    let code = ContractHash::<(AdderV1Client, AdderV2Client)>::of_mock(&contract);
     let nonce = DeployNonce::new([7; 32].into());
 
     env.transact(|tx| {

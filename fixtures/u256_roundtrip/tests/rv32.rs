@@ -57,7 +57,7 @@ fn signed_test_value() -> I256 {
 fn u256_roundtrips_through_rv32_entrypoint_and_storage() {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<U256RoundtripClient>::new(
+    let code = ContractHash::<U256RoundtripClient>::new(
         env.setup_create_contract(&contract),
     );
 
@@ -96,7 +96,7 @@ fn u256_roundtrips_through_rv32_entrypoint_and_storage() {
 fn i256_roundtrips_through_rv32_entrypoint_and_storage() {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<U256RoundtripClient>::new(
+    let code = ContractHash::<U256RoundtripClient>::new(
         env.setup_create_contract(&contract),
     );
 
@@ -157,7 +157,7 @@ fn i256_roundtrips_through_rv32_entrypoint_and_storage() {
 fn i256_min_negates_to_itself_through_rv32() {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<U256RoundtripClient>::new(
+    let code = ContractHash::<U256RoundtripClient>::new(
         env.setup_create_contract(&contract),
     );
 
@@ -243,7 +243,7 @@ fn sqrt_values() -> Vec<U256> {
 fn square_roots_agree_in_rv32_and_native() {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<U256RoundtripClient>::new(
+    let code = ContractHash::<U256RoundtripClient>::new(
         env.setup_create_contract(&contract),
     );
 
@@ -354,7 +354,7 @@ fn mul_div_operands() -> Vec<(U256, U256, U256)> {
 fn divisions_agree_in_rv32_and_native() {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<U256RoundtripClient>::new(
+    let code = ContractHash::<U256RoundtripClient>::new(
         env.setup_create_contract(&contract),
     );
 

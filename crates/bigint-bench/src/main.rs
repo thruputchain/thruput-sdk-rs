@@ -149,7 +149,7 @@ fn measure_gas(path: &Path, iters: u32) -> u64 {
     let contract = load_rv32_contract(path);
 
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<BigIntBenchClient>::new(
+    let code = ContractHash::<BigIntBenchClient>::new(
         env.setup_create_contract(&contract),
     );
 

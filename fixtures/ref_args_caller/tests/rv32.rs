@@ -21,10 +21,10 @@ fn ref_args_guest_to_guest_rv32() {
     let caller = load_rv32_contract(CALLER_PATH);
 
     let env = TestEnvironment::no_cost();
-    let callee_code = CodeHash::<ref_args::RefArgsClient>::new(
+    let callee_code = ContractHash::<ref_args::RefArgsClient>::new(
         env.setup_create_contract(&callee),
     );
-    let caller_code = CodeHash::<RefArgsCallerClient>::new(
+    let caller_code = ContractHash::<RefArgsCallerClient>::new(
         env.setup_create_contract(&caller),
     );
 
