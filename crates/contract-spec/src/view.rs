@@ -162,45 +162,6 @@ impl<'a> ContractTypeView<'a> {
     pub const fn named(name: ContractSpecIdView<'a>) -> Self {
         Self::Named(ContractNamedTypeView { name, args: &[] })
     }
-
-    /// What a token or `Encoded` records as the type it holds: `self`, or
-    /// `Opaque` if `self` contains `Opaque` anywhere. A type that is partly
-    /// not known is not known: `Signed<Option<Opaque>>` records
-    /// `SignedToken(Opaque)`.
-    pub const fn as_bytes_payload(&'a self) -> &'a Self {
-        if self.contains_opaque() {
-            &Self::Opaque
-        } else {
-            self
-        }
-    }
-
-    const fn contains_opaque(&self) -> bool {
-        match self {
-            Self::Opaque => true,
-            Self::Option(inner)
-            | Self::SignedToken(inner)
-            | Self::Encoded(inner) => inner.contains_opaque(),
-            Self::Vector(vector) => vector.element.contains_opaque(),
-            Self::Array(array) => array.element.contains_opaque(),
-            Self::Tuple(types) | Self::AnyOf(types) => {
-                any_contains_opaque(types)
-            }
-            Self::Named(named) => any_contains_opaque(named.args),
-            _ => false,
-        }
-    }
-}
-
-const fn any_contains_opaque(types: &[ContractTypeView<'_>]) -> bool {
-    let mut i = 0;
-    while i < types.len() {
-        if types[i].contains_opaque() {
-            return true;
-        }
-        i += 1;
-    }
-    false
 }
 
 /// A reference to a user-defined type, with one argument per type parameter

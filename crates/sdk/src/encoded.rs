@@ -164,7 +164,7 @@ where
     const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
         thruput_contract_spec::ContractTypeInfo {
             ty: thruput_contract_spec::view::ContractTypeView::Encoded(
-                T::INFO.ty.as_bytes_payload(),
+                &T::INFO.ty,
             ),
         };
 
@@ -229,11 +229,6 @@ mod tests {
         );
         assert_eq!(
             type_ref::<Encoded<Opaque>>(),
-            ContractTypeView::Encoded(&ContractTypeView::Opaque)
-        );
-        // A type that is partly not known is not known.
-        assert_eq!(
-            type_ref::<Encoded<Vec<Opaque>>>(),
             ContractTypeView::Encoded(&ContractTypeView::Opaque)
         );
     }
