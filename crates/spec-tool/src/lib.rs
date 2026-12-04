@@ -297,6 +297,8 @@ fn canonicalize_spec_inner(
     if raw.is_empty() {
         return Err(SpecToolError::NoSpecFragments);
     }
+    let raw: Vec<SpecFragment> =
+        raw.iter().map(generics::sort_any_of_members).collect();
 
     let mut interfaces = BTreeMap::<
         (ContractSpecString, ContractSpecString),
@@ -322,7 +324,7 @@ fn canonicalize_spec_inner(
     let mut exported_events =
         std::collections::BTreeSet::<ContractSpecId>::new();
 
-    for fragment in raw {
+    for fragment in &raw {
         match fragment {
             SpecFragment::SpecInterface {
                 interface_fragment: fragment,
