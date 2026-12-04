@@ -1,8 +1,14 @@
 //! The rules for generic types and for the `Encoded`, `Opaque`, `AnyOf` and
 //! `TypeParam` kinds, checked at the end of canonicalization, and how those
 //! kinds render as JSON.
+//!
+//! Every case canonicalizes against the same pool of fixture definitions in
+//! crate `c` (so `Box` renders as `c::Box (c@0)`). Definitions a case does
+//! not reach are shaken out before the rules run, so each case checks only
+//! what it names.
 
 use serde_json::json;
+use thruput_contract_spec::ContractType::{Bool, Opaque, U8, U32, U64, Void};
 use thruput_contract_spec::{
     ContractField, ContractNamedType, ContractSpec, ContractSpecId,
     ContractSpecMethod, ContractSpecString, ContractStructDef, ContractType,
@@ -13,947 +19,481 @@ use thruput_contract_spec::{
 use thruput_spec_tool::{
     SpecToolError, canonicalize_spec, type_def_to_json, type_to_json,
 };
+use xdrs::VecM;
+
+type Canonical = Result<ContractSpec, SpecToolError>;
 
 fn s(value: &str) -> ContractSpecString {
     ContractSpecString::try_from(value).unwrap()
 }
 
-fn id(declared: &str) -> ContractSpecId {
+fn spec_id(krate: &str, major: &str, declared: &str) -> ContractSpecId {
+    let (crate_name, major, declared) = (s(krate), s(major), s(declared));
+    let module_path = crate_name.clone();
     ContractSpecId {
-        crate_name: s("testcrate"),
-        major: s("0"),
-        module_path: s("testcrate"),
-        declared: s(declared),
-    }
-}
-
-/// How `id(declared)` renders in a diagnostic.
-fn id_str(declared: &str) -> String {
-    format!("testcrate::{declared} (testcrate@0)")
-}
-
-/// How an instance of `id(declared)` renders in a diagnostic: the id, with
-/// the arguments after the name.
-fn instance_str(declared: &str, args: &str) -> String {
-    format!("testcrate::{declared}{args} (testcrate@0)")
-}
-
-fn declarer() -> ContractSpecId {
-    ContractSpecId {
-        crate_name: s("test_if"),
-        major: s("0.1"),
-        module_path: s("test_if"),
-        declared: s("Iface"),
+        crate_name,
+        major,
+        module_path,
+        declared,
     }
 }
 
 // --- Type constructors -------------------------------------------------------
 
-fn named(declared: &str) -> ContractType {
-    instance(declared, vec![])
+fn vec_m<T, const N: usize>(items: [T; N]) -> VecM<T> {
+    Vec::from(items).try_into().unwrap()
 }
 
-fn instance(declared: &str, args: Vec<ContractType>) -> ContractType {
+fn named(declared: &str) -> ContractType {
+    instance(declared, [])
+}
+
+fn instance<const N: usize>(
+    declared: &str,
+    args: [ContractType; N],
+) -> ContractType {
+    let name = spec_id("c", "0", declared);
+    let args = vec_m(args);
     ContractType::Named {
-        named: ContractNamedType {
-            name: id(declared),
-            args: args.try_into().unwrap(),
-        },
+        named: ContractNamedType { name, args },
     }
 }
 
 fn param(name: &str) -> ContractType {
-    ContractType::TypeParam {
-        type_param: s(name),
-    }
+    let type_param = s(name);
+    ContractType::TypeParam { type_param }
 }
 
 fn token(payload: ContractType) -> ContractType {
+    let signed_token_payload = Box::new(payload);
     ContractType::SignedToken {
-        signed_token_payload: Box::new(payload),
+        signed_token_payload,
     }
 }
 
 fn encoded(inner: ContractType) -> ContractType {
-    ContractType::Encoded {
-        encoded_inner: Box::new(inner),
-    }
-}
-
-fn any_of(members: Vec<ContractType>) -> ContractType {
-    ContractType::AnyOf {
-        any_of: members.try_into().unwrap(),
-    }
+    let encoded_inner = Box::new(inner);
+    ContractType::Encoded { encoded_inner }
 }
 
 fn option(inner: ContractType) -> ContractType {
-    ContractType::Option {
-        option_inner: Box::new(inner),
-    }
+    let option_inner = Box::new(inner);
+    ContractType::Option { option_inner }
 }
 
-fn field(name: &str, ty: ContractType) -> ContractField {
-    ContractField { name: s(name), ty }
+fn any_of<const N: usize>(members: [ContractType; N]) -> ContractType {
+    let any_of = vec_m(members);
+    ContractType::AnyOf { any_of }
+}
+
+fn tuple<const N: usize>(items: [ContractType; N]) -> ContractType {
+    let tuple = vec_m(items);
+    ContractType::Tuple { tuple }
+}
+
+fn names(names: &[&str]) -> VecM<ContractSpecString> {
+    names
+        .iter()
+        .map(|name| s(name))
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap()
 }
 
 /// A struct def named `declared` with these type parameters and fields.
-fn struct_def(
+fn struct_def<const N: usize>(
     declared: &str,
     type_params: &[&str],
-    fields: Vec<ContractField>,
+    fields: [(&str, ContractType); N],
 ) -> ContractTypeDef {
+    let fields = fields.map(|(name, ty)| ContractField { name: s(name), ty });
     ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
-            name: id(declared),
-            type_params: type_params
-                .iter()
-                .map(|name| s(name))
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
-            fields: fields.try_into().unwrap(),
+            name: spec_id("c", "0", declared),
+            type_params: names(type_params),
+            fields: vec_m(fields),
         },
     }
 }
 
 /// A union def named `declared` whose cases each carry one tuple item.
-fn union_def(
+fn union_def<const N: usize>(
     declared: &str,
     type_params: &[&str],
-    cases: Vec<(&str, ContractType)>,
+    cases: [(&str, ContractType); N],
 ) -> ContractTypeDef {
+    let case = |((name, ty), discriminant): ((&str, _), _)| {
+        let tuple = vec_m([ty]);
+        let case_type = ContractUnionCaseType::UnionCaseTuple { tuple };
+        let name = s(name);
+        ContractUnionCase {
+            name,
+            discriminant,
+            case_type,
+        }
+    };
+    let cases: Vec<_> = cases.into_iter().zip(0..).map(case).collect();
     ContractTypeDef::TypeDefUnion {
         union_def: ContractUnionDef {
-            name: id(declared),
-            type_params: type_params
-                .iter()
-                .map(|name| s(name))
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
-            cases: cases
-                .into_iter()
-                .zip(0..)
-                .map(|((name, ty), discriminant)| ContractUnionCase {
-                    name: s(name),
-                    discriminant,
-                    case_type: ContractUnionCaseType::UnionCaseTuple {
-                        tuple: vec![ty].try_into().unwrap(),
-                    },
-                })
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
+            name: spec_id("c", "0", declared),
+            type_params: names(type_params),
+            cases: cases.try_into().unwrap(),
         },
     }
 }
 
-/// `Payload { amount: u64 }`: a plain type to pass as a type argument.
-fn payload_def() -> ContractTypeDef {
-    struct_def("Payload", &[], vec![field("amount", ContractType::U64)])
+/// The fixture definitions, all in crate `c`.
+fn fixtures() -> Vec<ContractTypeDef> {
+    let (t, l, r) = (|| param("T"), param("L"), param("R"));
+    let list_tail = option(instance("List", [t()]));
+    let nest_inner = instance("Box", [instance("Nest", [t()])]);
+    vec![
+        // Valid definitions.
+        struct_def("Payload", &[], [("amount", U64)]),
+        struct_def("Inner", &[], [("x", U8)]),
+        // `Node { v: u32, next: Option<Node> }`.
+        struct_def("Node", &[], [("v", U32), ("next", option(named("Node")))]),
+        // `Box<T> { value: T }`: uses `T` as a value.
+        struct_def("Box", &["T"], [("value", t())]),
+        // `Env<T> { body: Encoded<T> }`: uses `T` only in `Encoded`.
+        struct_def("Env", &["T"], [("body", encoded(t()))]),
+        // `Auth<T> { auth: Signed<T> }`: `T` only as a token payload.
+        struct_def("Auth", &["T"], [("auth", token(t()))]),
+        // `Wrap<T> { inner: Box<T> }` and `Seal<T> { inner: Env<T> }`.
+        struct_def("Wrap", &["T"], [("inner", instance("Box", [t()]))]),
+        struct_def("Seal", &["T"], [("inner", instance("Env", [t()]))]),
+        union_def("Either", &["L", "R"], [("Left", l), ("Right", r)]),
+        union_def("Maybe", &["T"], [("Just", t())]),
+        // Broken definitions, each reached only by the case that names it:
+        // `Empty<>` and `Twice<T, T>` (a struct) or `TwiceU<T, T>` (a union)
+        // declare bad parameters, `Stray<T>` uses an undeclared `U`, and
+        // each `Holds*` holds `T`, `Box`, `Opaque` or `Box<Opaque>`.
+        struct_def("Empty", &[""], [("v", param(""))]),
+        struct_def("Twice", &["T", "T"], [("v", t())]),
+        union_def("TwiceU", &["T", "T"], [("Left", t())]),
+        struct_def("Stray", &["T"], [("v", param("U"))]),
+        struct_def("HoldsT", &[], [("v", t())]),
+        struct_def("HoldsBox", &[], [("v", named("Box"))]),
+        struct_def("HoldsOpaque", &[], [("v", Opaque)]),
+        struct_def("HoldsBO", &[], [("v", instance("Box", [Opaque]))]),
+        // `List<T> { head: T, tail: Option<List<T>> }`.
+        struct_def("List", &["T"], [("head", t()), ("tail", list_tail)]),
+        // `Tree<T> { node: TreeNode }`, `TreeNode { v: Option<Tree<u32>> }`.
+        struct_def("Tree", &["T"], [("node", named("TreeNode"))]),
+        struct_def("TreeNode", &[], [("v", option(instance("Tree", [U32])))]),
+        // `Nest<T> { inner: Box<Nest<T>> }`.
+        struct_def("Nest", &["T"], [("inner", nest_inner)]),
+    ]
 }
 
-/// `Boxed<T> { value: T }`: uses its parameter as a value.
-fn boxed_def() -> ContractTypeDef {
-    struct_def("Boxed", &["T"], vec![field("value", param("T"))])
+/// The declared name of `def`.
+fn declared(def: &ContractTypeDef) -> String {
+    let json = type_def_to_json(def);
+    json["name"]["declared"].as_str().unwrap().to_owned()
 }
 
-/// `Envelope<T> { body: Encoded<T> }`: uses its parameter only inside
-/// `Encoded`.
-fn envelope_def() -> ContractTypeDef {
-    struct_def("Envelope", &["T"], vec![field("body", encoded(param("T")))])
-}
-
-/// `Authorized<T> { auth: Signed<T> }`: uses its parameter only as a token's
-/// payload type.
-fn authorized_def() -> ContractTypeDef {
-    struct_def("Authorized", &["T"], vec![field("auth", token(param("T")))])
+/// The fixture definition named `name`.
+fn fixture(name: &str) -> ContractTypeDef {
+    fixtures()
+        .into_iter()
+        .find(|def| declared(def) == name)
+        .unwrap()
 }
 
 // --- Canonicalization --------------------------------------------------------
 
-/// Canonicalizes one anchored interface with a single method `run(arg)`,
-/// plus `type_defs`.
-fn canon_arg(
-    arg: ContractType,
-    type_defs: Vec<ContractTypeDef>,
-) -> Result<ContractSpec, SpecToolError> {
-    canon_method(vec![field("arg", arg)], ContractType::Void, type_defs)
-}
-
-fn canon_method(
-    args: Vec<ContractField>,
-    return_type: ContractType,
-    type_defs: Vec<ContractTypeDef>,
-) -> Result<ContractSpec, SpecToolError> {
+/// Canonicalizes one anchored interface whose single method takes `arg` and
+/// returns `ret`, plus every fixture definition.
+fn canon(arg: ContractType, ret: ContractType) -> Canonical {
+    let (interface_name, interface_version) = (s("Demo"), s("0.1.0"));
+    let declared_by = spec_id("test_if", "0.1", "Iface");
     let mut fragments = vec![
         SpecFragment::SpecInterface {
             interface_fragment: SpecInterfaceFragment {
-                interface_name: s("Demo"),
-                interface_version: s("0.1.0"),
-                declared_by: declarer(),
-                throws: vec![].try_into().unwrap(),
-                emits: vec![].try_into().unwrap(),
+                interface_name: interface_name.clone(),
+                interface_version: interface_version.clone(),
+                declared_by: declared_by.clone(),
+                throws: vec_m([]),
+                emits: vec_m([]),
             },
         },
         SpecFragment::SpecMethod {
             method_fragment: SpecMethodFragment {
-                interface_name: s("Demo"),
-                interface_version: s("0.1.0"),
-                declared_by: declarer(),
+                interface_name: interface_name.clone(),
+                interface_version: interface_version.clone(),
+                declared_by: declared_by.clone(),
                 method: ContractSpecMethod {
                     effect: None,
                     name: s("run"),
-                    args: args.try_into().unwrap(),
-                    return_type,
+                    args: vec_m([ContractField {
+                        name: s("arg"),
+                        ty: arg,
+                    }]),
+                    return_type: ret,
                 },
             },
         },
         SpecFragment::InterfaceAnchor {
             interface_anchor: SpecInterfaceAnchor {
-                interface_name: s("Demo"),
-                interface_version: s("0.1.0"),
-                declared_by: declarer(),
+                interface_name,
+                interface_version,
+                declared_by,
             },
         },
     ];
     fragments.extend(
-        type_defs
+        fixtures()
             .into_iter()
             .map(|type_def| SpecFragment::SpecTypeDef { type_def }),
     );
     canonicalize_spec(&fragments)
 }
 
-/// Asserts that canonicalization fails with `InvalidType(detail)`, and that
-/// the error displays as `invalid type: {detail}`.
-#[track_caller]
-fn assert_invalid(result: Result<ContractSpec, SpecToolError>, detail: &str) {
-    let err = result.expect_err("expected an invalid type");
-    assert_eq!(err, SpecToolError::InvalidType(detail.to_owned()));
-    assert_eq!(err.to_string(), format!("invalid type: {detail}"));
-}
+// --- Rules -------------------------------------------------------------------
 
-/// The declared names of the spec's type defs, sorted.
-fn def_names(spec: &ContractSpec) -> Vec<String> {
-    let mut names: Vec<String> = spec
-        .type_defs
-        .iter()
-        .map(|def| {
-            let name = match def {
-                ContractTypeDef::TypeDefStruct { struct_def } => {
-                    &struct_def.name
-                }
-                ContractTypeDef::TypeDefEnum { enum_def } => &enum_def.name,
-                ContractTypeDef::TypeDefUnion { union_def } => &union_def.name,
-                _ => panic!("unexpected type def variant"),
-            };
-            String::from_utf8(name.declared.to_vec()).unwrap()
-        })
-        .collect();
-    names.sort();
-    names
-}
-
-const OPAQUE_POSITION: &str =
+const OPAQUE: &str =
     "`Opaque` appears only inside `Encoded` or as a token's payload type";
-const ANY_OF_POSITION: &str = "`AnyOf` appears only as a token's payload type";
+const ANY_OF: &str = "`AnyOf` appears only as a token's payload type";
+const ANY_OF_SIZE: &str = "`AnyOf` has two or more members";
+const ANY_OF_TWICE: &str = "`AnyOf` lists a member twice";
 
-// Type parameter declarations.
-
-#[test]
-fn generic_struct_and_union_defs_are_accepted() {
-    let either = union_def(
-        "Either",
-        &["L", "R"],
-        vec![("Left", param("L")), ("Right", param("R"))],
-    );
-    let spec = canon_method(
-        vec![
-            field("boxed", instance("Boxed", vec![ContractType::U32])),
-            field(
-                "either",
-                instance("Either", vec![ContractType::U64, named("Payload")]),
-            ),
-        ],
-        ContractType::Void,
-        vec![boxed_def(), either.clone(), payload_def()],
+fn undeclared(param: &str) -> String {
+    format!(
+        "type parameter `{param}` is used outside a definition that \
+         declares it"
     )
-    .unwrap();
-    assert_eq!(def_names(&spec), ["Boxed", "Either", "Payload"]);
-    // The definitions keep their parameters.
-    assert!(spec.type_defs.contains(&boxed_def()));
-    assert!(spec.type_defs.contains(&either));
 }
 
-#[test]
-fn empty_type_param_name_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Boxed", vec![ContractType::U32]),
-            vec![struct_def("Boxed", &[""], vec![field("value", param(""))])],
-        ),
-        &format!("{}: a type parameter name is empty", id_str("Boxed")),
-    );
+fn twice(declared: &str) -> String {
+    format!("c::{declared} (c@0): type parameter `T` is declared twice")
 }
 
-#[test]
-fn duplicate_type_param_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Pair", vec![ContractType::U32, ContractType::U32]),
-            vec![struct_def(
-                "Pair",
-                &["T", "T"],
-                vec![field("first", param("T"))],
-            )],
-        ),
-        &format!("{}: type parameter `T` is declared twice", id_str("Pair")),
-    );
+fn takes(declared: &str, wanted: usize, got: usize) -> String {
+    format!("c::{declared} (c@0) takes {wanted} type arguments, not {got}")
 }
 
-#[test]
-fn duplicate_type_param_on_a_union_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Either", vec![ContractType::U32, ContractType::U32]),
-            vec![union_def("Either", &["T", "T"], vec![("Left", param("T"))])],
-        ),
-        &format!("{}: type parameter `T` is declared twice", id_str("Either")),
-    );
-}
-
-// TypeParam scope.
-
-#[test]
-fn type_param_in_a_method_signature_is_rejected() {
-    assert_invalid(
-        canon_arg(param("T"), vec![]),
-        "type parameter `T` is used outside a definition that declares it",
-    );
-}
-
-#[test]
-fn type_param_in_a_non_generic_def_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            named("Plain"),
-            vec![struct_def("Plain", &[], vec![field("value", param("T"))])],
-        ),
-        "type parameter `T` is used outside a definition that declares it",
-    );
-}
-
-#[test]
-fn type_param_the_def_does_not_declare_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Boxed", vec![ContractType::U32]),
-            vec![struct_def(
-                "Boxed",
-                &["T"],
-                vec![field("value", param("U"))],
-            )],
-        ),
-        "type parameter `U` is used outside a definition that declares it",
-    );
-}
-
-#[test]
-fn type_param_passed_on_to_another_generic_type_is_accepted() {
-    // `Outer<T> { inner: Boxed<T> }`: the instance `Boxed<T>` is checked
-    // only once `Outer` has an argument.
-    let outer = struct_def(
-        "Outer",
-        &["T"],
-        vec![field("inner", instance("Boxed", vec![param("T")]))],
-    );
-    let spec = canon_arg(
-        instance("Outer", vec![ContractType::U32]),
-        vec![outer, boxed_def()],
+fn recursive(declared: &str) -> String {
+    format!(
+        "generic type c::{declared} (c@0) refers to itself; a generic type \
+         cannot be recursive"
     )
-    .unwrap();
-    assert_eq!(def_names(&spec), ["Boxed", "Outer"]);
 }
 
-// Argument count.
-
-#[test]
-fn generic_type_without_args_is_rejected() {
-    assert_invalid(
-        canon_arg(named("Boxed"), vec![boxed_def()]),
-        &format!("{} takes 1 type arguments, not 0", id_str("Boxed")),
-    );
+/// `detail`, found while checking the instance `c::{instance}`.
+fn inside(instance: &str, detail: &str) -> String {
+    format!("in c::{instance} (c@0): {detail}")
 }
 
+/// Asserts that `result` failed with exactly `InvalidType(detail)`, which
+/// displays as `invalid type: {detail}`.
+#[track_caller]
+fn assert_invalid(label: &str, result: Canonical, detail: &str) {
+    let err = result.expect_err(label);
+    let expected = SpecToolError::InvalidType(detail.to_owned());
+    assert_eq!(err, expected, "case: {label}");
+    let message = format!("invalid type: {detail}");
+    assert_eq!(err.to_string(), message, "case: {label}");
+}
+
+/// Each case breaks one rule: canonicalizing a method that takes the arg
+/// must fail with exactly the message.
 #[test]
-fn generic_type_with_too_many_args_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Boxed", vec![ContractType::U32, ContractType::U64]),
-            vec![boxed_def()],
+fn rejected_specs() {
+    let box_opaque = inside("Box<Opaque>", OPAQUE);
+    let wrap_opaque = inside("Wrap<Opaque>", &box_opaque);
+    let maybe_opaque = inside("Maybe<Opaque>", OPAQUE);
+    let u32_u64 = || any_of([U32, U64]);
+    let cases: &[(&str, ContractType, &str)] = &[
+        // Type parameter declarations. The definition is checked before
+        // any use of it, so a bare reference is enough.
+        (
+            "empty param name",
+            named("Empty"),
+            "c::Empty (c@0): a type parameter name is empty",
         ),
-        &format!("{} takes 1 type arguments, not 2", id_str("Boxed")),
-    );
-}
-
-#[test]
-fn non_generic_type_with_args_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            instance("Payload", vec![ContractType::U32]),
-            vec![payload_def()],
+        ("param twice, struct", named("Twice"), &twice("Twice")),
+        ("param twice, union", named("TwiceU"), &twice("TwiceU")),
+        // TypeParam scope.
+        ("param in a method", param("T"), &undeclared("T")),
+        ("param in a plain def", named("HoldsT"), &undeclared("T")),
+        ("param not declared", named("Stray"), &undeclared("U")),
+        // Argument count.
+        ("no args", named("Box"), &takes("Box", 1, 0)),
+        ("2 args", instance("Box", [U32, U64]), &takes("Box", 1, 2)),
+        (
+            "args, not generic",
+            instance("Payload", [U32]),
+            &takes("Payload", 0, 1),
         ),
-        &format!("{} takes 0 type arguments, not 1", id_str("Payload")),
-    );
-}
-
-#[test]
-fn arg_count_is_checked_inside_a_def_too() {
-    let outer = struct_def("Outer", &[], vec![field("inner", named("Boxed"))]);
-    assert_invalid(
-        canon_arg(named("Outer"), vec![outer, boxed_def()]),
-        &format!("{} takes 1 type arguments, not 0", id_str("Boxed")),
-    );
-}
-
-// Recursion.
-
-#[test]
-fn recursive_non_generic_type_is_accepted() {
-    let node = struct_def(
-        "Node",
-        &[],
-        vec![
-            field("value", ContractType::U32),
-            field("next", option(named("Node"))),
-        ],
-    );
-    let spec = canon_arg(named("Node"), vec![node]).unwrap();
-    assert_eq!(def_names(&spec), ["Node"]);
-}
-
-#[test]
-fn generic_type_that_refers_to_itself_is_rejected() {
-    let list = struct_def(
-        "List",
-        &["T"],
-        vec![
-            field("head", param("T")),
-            field("tail", option(instance("List", vec![param("T")]))),
-        ],
-    );
-    assert_invalid(
-        canon_arg(instance("List", vec![ContractType::U32]), vec![list]),
-        &format!(
-            "generic type {} refers to itself; a generic type cannot be \
-             recursive",
-            id_str("List")
+        ("no args in a def", named("HoldsBox"), &takes("Box", 1, 0)),
+        // Recursion, also checked before any use.
+        ("self", named("List"), &recursive("List")),
+        ("self through a def", named("Tree"), &recursive("Tree")),
+        ("self in its args", named("Nest"), &recursive("Nest")),
+        // Opaque positions.
+        ("opaque arg", Opaque, OPAQUE),
+        ("opaque in an Option", option(Opaque), OPAQUE),
+        ("opaque struct field", named("HoldsOpaque"), OPAQUE),
+        // AnyOf.
+        ("any_of arg", u32_u64(), ANY_OF),
+        ("any_of in Encoded", encoded(u32_u64()), ANY_OF),
+        ("any_of of one", token(any_of([U32])), ANY_OF_SIZE),
+        ("any_of of none", token(any_of([])), ANY_OF_SIZE),
+        ("any_of twice", token(any_of([U32, U64, U32])), ANY_OF_TWICE),
+        ("nested any_of", token(any_of([Bool, u32_u64()])), ANY_OF),
+        ("any_of with opaque", token(any_of([U32, Opaque])), OPAQUE),
+        // Generic instances: positions are checked after substitution.
+        ("Box<Opaque>", instance("Box", [Opaque]), &box_opaque),
+        (
+            "Box<AnyOf>",
+            instance("Box", [u32_u64()]),
+            &inside("Box<AnyOf(u32, u64)>", ANY_OF),
         ),
-    );
+        ("Wrap<Opaque>", instance("Wrap", [Opaque]), &wrap_opaque),
+        ("Box<Opaque> in a def", named("HoldsBO"), &box_opaque),
+        ("Maybe<Opaque>", instance("Maybe", [Opaque]), &maybe_opaque),
+    ];
+    for (label, arg, detail) in cases {
+        assert_invalid(label, canon(arg.clone(), Void), detail);
+    }
+    assert_invalid("opaque return type", canon(U32, Opaque), OPAQUE);
 }
 
+/// Each case follows the rules: canonicalizing a method that takes the arg
+/// must succeed, keep exactly the listed definitions (every other fixture is
+/// shaken out), and keep each one unchanged, type parameters and all.
 #[test]
-fn generic_type_that_refers_to_itself_through_another_def_is_rejected() {
-    // `Tree<T> { node: Node }` and `Node { children: Vec<Tree<u32>> }`.
-    let tree =
-        struct_def("Tree", &["T"], vec![field("node", named("TreeNode"))]);
-    let node = struct_def(
-        "TreeNode",
-        &[],
-        vec![field(
-            "children",
-            ContractType::Vector {
-                vector: thruput_contract_spec::ContractVectorType {
-                    element: Box::new(instance(
-                        "Tree",
-                        vec![ContractType::U32],
-                    )),
-                    max_len: u32::MAX,
-                },
-            },
-        )],
-    );
-    assert_invalid(
-        canon_arg(instance("Tree", vec![ContractType::U32]), vec![tree, node]),
-        &format!(
-            "generic type {} refers to itself; a generic type cannot be \
-             recursive",
-            id_str("Tree")
+fn accepted_specs() {
+    let payload_u64 = || any_of([named("Payload"), U64]);
+    let opaque_pair = tuple([encoded(Opaque), token(Opaque)]);
+    let box_inner = instance("Box", [named("Inner")]);
+    let box_payload = instance("Box", [named("Payload")]);
+    let in_args = tuple([box_payload, instance("Env", [box_inner])]);
+    let in_payloads =
+        tuple([encoded(named("Payload")), token(named("Inner"))]);
+    let cases: &[(&str, ContractType, &[&str])] = &[
+        (
+            "generic struct and union",
+            tuple([
+                instance("Box", [U32]),
+                instance("Either", [U64, named("Payload")]),
+            ]),
+            &["Box", "Either", "Payload"],
         ),
-    );
-}
-
-#[test]
-fn generic_type_that_refers_to_itself_in_its_own_args_is_rejected() {
-    // `Nest<T> { inner: Boxed<Nest<T>> }`.
-    let nest = struct_def(
-        "Nest",
-        &["T"],
-        vec![field(
-            "inner",
-            instance("Boxed", vec![instance("Nest", vec![param("T")])]),
-        )],
-    );
-    assert_invalid(
-        canon_arg(
-            instance("Nest", vec![ContractType::U32]),
-            vec![nest, boxed_def()],
+        // `Box<T>` is checked only once `Wrap` has an argument.
+        ("param passed on", instance("Wrap", [U32]), &["Box", "Wrap"]),
+        ("recursive plain type", named("Node"), &["Node"]),
+        ("opaque in Encoded and a token", opaque_pair, &[]),
+        // A member's definition is reachable.
+        ("any_of payload", token(payload_u64()), &["Payload"]),
+        ("Env<Opaque>", instance("Env", [Opaque]), &["Env"]),
+        (
+            "Auth<AnyOf>",
+            instance("Auth", [payload_u64()]),
+            &["Auth", "Payload"],
         ),
-        &format!(
-            "generic type {} refers to itself; a generic type cannot be \
-             recursive",
-            id_str("Nest")
+        ("Auth<Opaque>", instance("Auth", [Opaque]), &["Auth"]),
+        // `Seal<T> { inner: Env<T> }` reaches `Encoded`.
+        ("Seal<Opaque>", instance("Seal", [Opaque]), &["Env", "Seal"]),
+        ("Maybe<u32>", instance("Maybe", [U32]), &["Maybe"]),
+        // `Payload` is named only as an argument of `Box`, `Inner` only
+        // inside another argument.
+        (
+            "defs in type args",
+            in_args,
+            &["Box", "Env", "Inner", "Payload"],
         ),
-    );
-}
-
-// Opaque positions.
-
-#[test]
-fn opaque_inside_encoded_and_as_token_payload_is_accepted() {
-    canon_method(
-        vec![
-            field("raw", encoded(ContractType::Opaque)),
-            field("auth", token(ContractType::Opaque)),
-        ],
-        option(encoded(ContractType::Opaque)),
-        vec![],
-    )
-    .unwrap();
-}
-
-#[test]
-fn opaque_as_a_value_is_rejected() {
-    assert_invalid(canon_arg(ContractType::Opaque, vec![]), OPAQUE_POSITION);
-}
-
-#[test]
-fn opaque_nested_in_a_value_is_rejected() {
-    assert_invalid(
-        canon_arg(option(ContractType::Opaque), vec![]),
-        OPAQUE_POSITION,
-    );
-}
-
-#[test]
-fn opaque_as_a_return_type_is_rejected() {
-    assert_invalid(
-        canon_method(vec![], ContractType::Opaque, vec![]),
-        OPAQUE_POSITION,
-    );
-}
-
-#[test]
-fn opaque_as_a_struct_field_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            named("Plain"),
-            vec![struct_def(
-                "Plain",
-                &[],
-                vec![field("value", ContractType::Opaque)],
-            )],
+        (
+            "defs in Encoded and a token",
+            in_payloads,
+            &["Inner", "Payload"],
         ),
-        OPAQUE_POSITION,
-    );
-}
-
-#[test]
-fn opaque_inside_encoded_inside_a_value_is_accepted() {
-    // `Encoded` resets the position: what is inside it is bytes.
-    canon_arg(
-        ContractType::Tuple {
-            tuple: vec![ContractType::U32, encoded(ContractType::Opaque)]
-                .try_into()
-                .unwrap(),
-        },
-        vec![],
-    )
-    .unwrap();
-}
-
-// AnyOf.
-
-#[test]
-fn any_of_as_token_payload_is_accepted() {
-    let spec = canon_arg(
-        token(any_of(vec![named("Payload"), ContractType::U64])),
-        vec![payload_def()],
-    )
-    .unwrap();
-    // A member's definition is reachable.
-    assert_eq!(def_names(&spec), ["Payload"]);
-}
-
-#[test]
-fn any_of_as_a_value_is_rejected() {
-    assert_invalid(
-        canon_arg(any_of(vec![ContractType::U32, ContractType::U64]), vec![]),
-        ANY_OF_POSITION,
-    );
-}
-
-#[test]
-fn any_of_inside_encoded_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            encoded(any_of(vec![ContractType::U32, ContractType::U64])),
-            vec![],
-        ),
-        ANY_OF_POSITION,
-    );
-}
-
-#[test]
-fn any_of_with_one_member_is_rejected() {
-    assert_invalid(
-        canon_arg(token(any_of(vec![ContractType::U32])), vec![]),
-        "`AnyOf` has two or more members",
-    );
-}
-
-#[test]
-fn any_of_with_no_members_is_rejected() {
-    assert_invalid(
-        canon_arg(token(any_of(vec![])), vec![]),
-        "`AnyOf` has two or more members",
-    );
-}
-
-#[test]
-fn any_of_with_a_duplicate_member_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            token(any_of(vec![
-                ContractType::U32,
-                ContractType::U64,
-                ContractType::U32,
-            ])),
-            vec![],
-        ),
-        "`AnyOf` lists a member twice",
-    );
-}
-
-#[test]
-fn any_of_with_an_any_of_member_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            token(any_of(vec![
-                ContractType::U32,
-                any_of(vec![ContractType::U64, ContractType::Bool]),
-            ])),
-            vec![],
-        ),
-        ANY_OF_POSITION,
-    );
-}
-
-#[test]
-fn any_of_with_an_opaque_member_is_rejected() {
-    assert_invalid(
-        canon_arg(
-            token(any_of(vec![ContractType::U32, ContractType::Opaque])),
-            vec![],
-        ),
-        OPAQUE_POSITION,
-    );
-}
-
-// Generic instances: positions are checked after substitution.
-
-#[test]
-fn opaque_arg_used_only_inside_encoded_is_accepted() {
-    // `Envelope<Opaque>` where `Envelope<T> { body: Encoded<T> }`.
-    let spec = canon_arg(
-        instance("Envelope", vec![ContractType::Opaque]),
-        vec![envelope_def()],
-    )
-    .unwrap();
-    assert_eq!(def_names(&spec), ["Envelope"]);
-}
-
-#[test]
-fn opaque_arg_used_as_a_value_is_rejected() {
-    // `Boxed<Opaque>` where `Boxed<T> { value: T }`.
-    assert_invalid(
-        canon_arg(
-            instance("Boxed", vec![ContractType::Opaque]),
-            vec![boxed_def()],
-        ),
-        &format!(
-            "in {}: {OPAQUE_POSITION}",
-            instance_str("Boxed", "<Opaque>")
-        ),
-    );
-}
-
-#[test]
-fn any_of_arg_used_as_a_token_payload_is_accepted() {
-    canon_arg(
-        instance(
-            "Authorized",
-            vec![any_of(vec![named("Payload"), ContractType::U64])],
-        ),
-        vec![authorized_def(), payload_def()],
-    )
-    .unwrap();
-    canon_arg(
-        instance("Authorized", vec![ContractType::Opaque]),
-        vec![authorized_def()],
-    )
-    .unwrap();
-}
-
-#[test]
-fn any_of_arg_used_as_a_value_is_rejected() {
-    let err = canon_arg(
-        instance(
-            "Boxed",
-            vec![any_of(vec![ContractType::U32, ContractType::U64])],
-        ),
-        vec![boxed_def()],
-    )
-    .unwrap_err();
-    let SpecToolError::InvalidType(detail) = &err else {
-        panic!("expected InvalidType, got {err:?}");
-    };
-    assert_eq!(
-        detail,
-        &format!(
-            "in {}: {ANY_OF_POSITION}",
-            instance_str("Boxed", "<AnyOf(u32, u64)>")
-        ),
-    );
-}
-
-#[test]
-fn opaque_arg_reaching_a_value_through_another_instance_is_rejected() {
-    // `Outer<Opaque>` where `Outer<T> { inner: Boxed<T> }`: the error names
-    // both instances.
-    let outer = struct_def(
-        "Outer",
-        &["T"],
-        vec![field("inner", instance("Boxed", vec![param("T")]))],
-    );
-    assert_invalid(
-        canon_arg(
-            instance("Outer", vec![ContractType::Opaque]),
-            vec![outer, boxed_def()],
-        ),
-        &format!(
-            "in {}: in {}: {OPAQUE_POSITION}",
-            instance_str("Outer", "<Opaque>"),
-            instance_str("Boxed", "<Opaque>")
-        ),
-    );
-}
-
-#[test]
-fn opaque_arg_reaching_encoded_through_another_instance_is_accepted() {
-    // `Outer<Opaque>` where `Outer<T> { inner: Envelope<T> }`.
-    let outer = struct_def(
-        "Outer",
-        &["T"],
-        vec![field("inner", instance("Envelope", vec![param("T")]))],
-    );
-    canon_arg(
-        instance("Outer", vec![ContractType::Opaque]),
-        vec![outer, envelope_def()],
-    )
-    .unwrap();
-}
-
-#[test]
-fn instance_inside_a_def_is_checked() {
-    // A non-generic def that holds `Boxed<Opaque>` is as wrong as a method
-    // that takes it.
-    let holder = struct_def(
-        "Holder",
-        &[],
-        vec![field(
-            "boxed",
-            instance("Boxed", vec![ContractType::Opaque]),
-        )],
-    );
-    assert_invalid(
-        canon_arg(named("Holder"), vec![holder, boxed_def()]),
-        &format!(
-            "in {}: {OPAQUE_POSITION}",
-            instance_str("Boxed", "<Opaque>")
-        ),
-    );
-}
-
-#[test]
-fn instance_in_a_union_case_is_checked() {
-    let maybe = union_def("Maybe", &["T"], vec![("Just", param("T"))]);
-    canon_arg(
-        instance("Maybe", vec![ContractType::U32]),
-        vec![maybe.clone()],
-    )
-    .unwrap();
-    assert_invalid(
-        canon_arg(instance("Maybe", vec![ContractType::Opaque]), vec![maybe]),
-        &format!(
-            "in {}: {OPAQUE_POSITION}",
-            instance_str("Maybe", "<Opaque>")
-        ),
-    );
-}
-
-// Reachability through type arguments.
-
-#[test]
-fn defs_named_in_type_args_are_reachable() {
-    // `Payload` is named only as an argument of `Boxed`; `Inner` only as an
-    // argument nested inside another argument.
-    let spec = canon_method(
-        vec![
-            field("boxed", instance("Boxed", vec![named("Payload")])),
-            field(
-                "nested",
-                instance(
-                    "Envelope",
-                    vec![instance("Boxed", vec![named("Inner")])],
-                ),
-            ),
-        ],
-        ContractType::Void,
-        vec![
-            boxed_def(),
-            envelope_def(),
-            payload_def(),
-            struct_def("Inner", &[], vec![field("x", ContractType::U8)]),
-            // Not reachable: shaken out.
-            struct_def("Unused", &[], vec![field("x", ContractType::U8)]),
-        ],
-    )
-    .unwrap();
-    assert_eq!(def_names(&spec), ["Boxed", "Envelope", "Inner", "Payload"]);
+    ];
+    let returns_opaque = canon(U32, option(encoded(Opaque)));
+    let results = cases
+        .iter()
+        .map(|(label, arg, names)| (*label, canon(arg.clone(), Void), *names))
+        .chain([("Encoded<Opaque> in the return", returns_opaque, &[][..])]);
+    for (label, result, names) in results {
+        let spec = result.unwrap_or_else(|err| panic!("case {label}: {err}"));
+        let mut kept: Vec<_> = spec.type_defs.iter().map(declared).collect();
+        kept.sort();
+        assert_eq!(kept, names, "case: {label}");
+        for def in spec.type_defs.iter() {
+            assert_eq!(def, &fixture(&declared(def)), "case: {label}");
+        }
+    }
 }
 
 #[test]
 fn missing_def_named_in_a_type_arg_is_rejected() {
     assert_eq!(
-        canon_arg(
-            instance("Boxed", vec![named("Missing")]),
-            vec![boxed_def()]
-        ),
-        Err(SpecToolError::MissingTypeDef(id_str("Missing")))
+        canon(instance("Box", [named("Missing")]), Void),
+        Err(SpecToolError::MissingTypeDef("c::Missing (c@0)".to_owned()))
     );
-}
-
-#[test]
-fn defs_named_in_encoded_and_token_payloads_are_reachable() {
-    let spec = canon_method(
-        vec![
-            field("packed", encoded(named("Payload"))),
-            field("auth", token(named("Inner"))),
-        ],
-        ContractType::Void,
-        vec![
-            payload_def(),
-            struct_def("Inner", &[], vec![field("x", ContractType::U8)]),
-        ],
-    )
-    .unwrap();
-    assert_eq!(def_names(&spec), ["Inner", "Payload"]);
 }
 
 // --- JSON rendering ----------------------------------------------------------
 
-fn id_json(declared: &str) -> serde_json::Value {
-    json!({
-        "crate": "testcrate",
-        "major": "0",
-        "module_path": "testcrate",
-        "declared": declared,
-    })
-}
-
 #[test]
-fn named_renders_args_only_when_present() {
-    assert_eq!(
-        type_to_json(&named("Payload")),
-        json!({"kind": "named", "name": id_json("Payload")})
-    );
-    assert_eq!(
-        type_to_json(&instance(
-            "Pair",
-            vec![ContractType::U32, named("Payload")]
-        )),
-        json!({
-            "kind": "named",
-            "name": id_json("Pair"),
-            "args": [
-                {"kind": "u32"},
-                {"kind": "named", "name": id_json("Payload")},
-            ],
-        })
-    );
-}
+fn types_and_type_params_render_as_json() {
+    let id_json = |declared: &str| {
+        let (krate, major) = ("c", "0");
+        json!({"crate": krate, "major": major, "module_path": krate, "declared": declared})
+    };
+    let payload = json!({"kind": "named", "name": id_json("Payload")});
+    let opaque = json!({"kind": "opaque"});
+    let (u32_json, bool_json) =
+        (json!({"kind": "u32"}), json!({"kind": "bool"}));
+    let types = [
+        // A non-generic `Named` has no `args`.
+        (named("Payload"), payload.clone()),
+        (
+            instance("Pair", [U32, named("Payload")]),
+            json!({
+                "kind": "named",
+                "name": id_json("Pair"),
+                "args": [u32_json, payload],
+            }),
+        ),
+        (
+            token(named("Payload")),
+            json!({"kind": "signed_token", "payload": payload}),
+        ),
+        (
+            token(Opaque),
+            json!({"kind": "signed_token", "payload": opaque}),
+        ),
+        (
+            encoded(U64),
+            json!({"kind": "encoded", "inner": {"kind": "u64"}}),
+        ),
+        (Opaque, opaque),
+        (
+            any_of([U32, Bool]),
+            json!({"kind": "any_of", "members": [u32_json, bool_json]}),
+        ),
+        (param("T"), json!({"kind": "type_param", "name": "T"})),
+    ];
+    for (ty, expected) in types {
+        assert_eq!(type_to_json(&ty), expected, "type: {ty:?}");
+    }
 
-#[test]
-fn new_type_kinds_render() {
+    // `type_params` renders only for a generic definition.
+    let t = json!({"kind": "type_param", "name": "T"});
     assert_eq!(
-        type_to_json(&token(named("Payload"))),
-        json!({
-            "kind": "signed_token",
-            "payload": {"kind": "named", "name": id_json("Payload")},
-        })
-    );
-    assert_eq!(
-        type_to_json(&token(ContractType::Opaque)),
-        json!({"kind": "signed_token", "payload": {"kind": "opaque"}})
-    );
-    assert_eq!(
-        type_to_json(&encoded(ContractType::U64)),
-        json!({"kind": "encoded", "inner": {"kind": "u64"}})
-    );
-    assert_eq!(
-        type_to_json(&ContractType::Opaque),
-        json!({"kind": "opaque"})
-    );
-    assert_eq!(
-        type_to_json(&any_of(vec![ContractType::U32, ContractType::Bool])),
-        json!({"kind": "any_of", "members": [{"kind": "u32"}, {"kind": "bool"}]})
-    );
-    assert_eq!(
-        type_to_json(&param("T")),
-        json!({"kind": "type_param", "name": "T"})
-    );
-}
-
-#[test]
-fn type_params_render_only_when_present() {
-    assert_eq!(
-        type_def_to_json(&boxed_def()),
+        type_def_to_json(&fixture("Box")),
         json!({
             "kind": "struct",
-            "name": id_json("Boxed"),
+            "name": id_json("Box"),
             "type_params": ["T"],
-            "fields": [
-                {"name": "value", "type": {"kind": "type_param", "name": "T"}},
-            ],
+            "fields": [{"name": "value", "type": t}],
         })
     );
-    assert_eq!(
-        type_def_to_json(&union_def(
-            "Either",
-            &["L", "R"],
-            vec![("Left", param("L"))]
-        ))["type_params"],
-        json!(["L", "R"])
-    );
-
-    let plain_struct = type_def_to_json(&payload_def());
-    assert!(plain_struct.get("type_params").is_none(), "{plain_struct}");
-    let plain_union = type_def_to_json(&union_def(
-        "Choice",
-        &[],
-        vec![("A", ContractType::U8)],
-    ));
-    assert!(plain_union.get("type_params").is_none(), "{plain_union}");
+    let either = type_def_to_json(&fixture("Either"));
+    assert_eq!(either["type_params"], json!(["L", "R"]));
+    for plain in [fixture("Payload"), union_def("Choice", &[], [("A", U8)])] {
+        let rendered = type_def_to_json(&plain);
+        assert!(rendered.get("type_params").is_none(), "{rendered}");
+    }
 }
