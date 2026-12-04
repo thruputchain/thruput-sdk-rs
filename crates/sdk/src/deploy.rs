@@ -56,13 +56,9 @@ pub fn get_deploy_address_for_other(
 /// hash [`deploy_contract`] takes and the one recorded for its address.
 /// Untyped form of [`CodeHash::current`].
 ///
-/// This is [`get_contract_hash_at`] of the
-/// [current address](crate::get_current_address). A contract always runs
-/// where it is deployed, so it has a hash. The one frame without one is a
-/// root invocation of an address with nothing deployed, which runs the
-/// chain's default wallet, or, in a native test, the closure of a `run`
-/// frame as such an address; there this throws a `LibraryExn::Syscall` with
-/// `kSyscallErrorCodeStorageKeyNotExist`.
+/// Throws a `LibraryExn::Syscall` if nothing is deployed at the current
+/// address, which happens only where the default wallet or a native test's
+/// `run` closure runs.
 pub fn get_contract_hash() -> SHA256Hash {
     let mut out_hash: MaybeUninit<SHA256Hash> = MaybeUninit::uninit();
 
