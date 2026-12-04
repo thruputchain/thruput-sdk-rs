@@ -847,6 +847,16 @@ fn download_and_extract(
     fs::create_dir_all(&cache_dir)?;
     let archive_path = cache_dir.join(archive_name);
 
+    // The build lock in `run_prebuilt_download` covers one target directory,
+    // but `HOGD_DOWNLOAD_CACHE_DIR` can be shared by builds in several (CI
+    // gives every job one). Hold a lock in the cache itself until the archive
+    // is read, so concurrent builds there take turns: the first downloads, the
+    // rest find it cached. Otherwise two downloads share one `.tmp` path and
+    // can corrupt each other's archive.
+    let mut cache_lock =
+        fslock::LockFile::open(&cache_dir.join("download.fslock"))?;
+    cache_lock.lock_with_pid()?;
+
     ensure_cached_download(&download_url, &archive_path, "Archive")?;
 
     // Download checksum. A failed or absent checksum is a hard error: an
@@ -858,6 +868,7 @@ fn download_and_extract(
         .map_err(|e| format!("refusing to use an unverified archive: {e}"))?;
 
     let archive_bytes = fs::read(&archive_path)?;
+    drop(cache_lock);
     verify_checksum(&archive_path, &checksum_path, &archive_bytes)?;
 
     // Extract the archive
