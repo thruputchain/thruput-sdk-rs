@@ -221,7 +221,8 @@ pub static SPECS: &[Spec] = &[
             HasId("GrantRequest"),
         ],
     },
-    // One of several grant types: the token's payload is an `AnyOf`.
+    // One of several grant types: the token's payload is an `AnyOf`, its
+    // members in canonical (sorted) order.
     Spec {
         contract: "permit_wallet",
         checks: &[
@@ -229,7 +230,7 @@ pub static SPECS: &[Spec] = &[
                 r#""name":"op","type":\{"kind":"named","name":\{[^}]*"declared":"Operation"\},"args":\[\{"kind":"named","name":\{[^}]*"declared":"WalletRequest"\}\}\]\}"#,
             ),
             Matches(
-                r#""kind":"signed_token","payload":\{"kind":"any_of","members":\[\{"kind":"named","name":\{[^}]*"declared":"PermitGrant"\}\},\{"kind":"named","name":\{[^}]*"declared":"DeleteAllowanceGrant"\}\}\]\}"#,
+                r#""kind":"signed_token","payload":\{"kind":"any_of","members":\[\{"kind":"named","name":\{[^}]*"declared":"DeleteAllowanceGrant"\}\},\{"kind":"named","name":\{[^}]*"declared":"PermitGrant"\}\}\]\}"#,
             ),
             HasId("WalletRequest"),
         ],
