@@ -1,4 +1,5 @@
 use super::common;
+use common::type_params::TypeParams;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
@@ -7,24 +8,18 @@ use syn::punctuated::Punctuated;
 /// raw typedef fragment for link-section based spec extraction.
 pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
     let ident = &input.ident;
-
-    if !input.generics.params.is_empty() {
-        return Err(syn::Error::new_spanned(
-            &input.generics,
-            "ContractTypeSpec cannot be derived for generic types",
-        ));
-    }
+    let params = TypeParams::new(ident, &input.generics)?;
 
     let Args { export, krate } = parse_args(input)?;
 
     let (type_def, anchor_refs) = match &input.data {
         syn::Data::Struct(data) => (
-            struct_type_def_tokens(&krate, ident, &data.fields)?,
-            field_anchor_tokens(&krate, &data.fields)?,
+            struct_type_def_tokens(&krate, &params, &data.fields)?,
+            field_anchor_tokens(&krate, &params, &data.fields),
         ),
         syn::Data::Enum(data) => (
-            enum_type_def_tokens(&krate, ident, &data.variants)?,
-            enum_anchor_tokens(&krate, &data.variants)?,
+            enum_type_def_tokens(&krate, &params, &data.variants)?,
+            enum_anchor_tokens(&krate, &params, &data.variants),
         ),
         syn::Data::Union(_) => {
             return Err(syn::Error::new_spanned(
@@ -34,13 +29,22 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
         }
     };
 
-    let raw_typedef = emit_raw_typedef_fragment(&krate, ident, export);
+    let raw_typedef = emit_raw_typedef_fragment(
+        &krate,
+        ident,
+        &params.marker_instance(ident),
+        export,
+    );
     let anchor_stmts = anchor_refs.iter().map(|anchor| {
         quote! {
             acc = #krate::__contract_spec::mix_anchor_fn(acc, #anchor);
         }
     });
     let anchor_fn_ident = format_ident!("__thruput_spec_anchor_fn_{ident}");
+    let type_ref_impl =
+        type_ref_impl_tokens(&krate, ident, &params, &anchor_fn_ident);
+    let markers = params.marker_items(&krate);
+    let (impl_generics, ty_generics, _) = input.generics.split_for_impl();
 
     Ok(quote! {
         #[doc(hidden)]
@@ -62,26 +66,76 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
             }
         }
 
-        impl #krate::__contract_spec::ContractTypeSpec for #ident {
+        #markers
+
+        impl #impl_generics #krate::__contract_spec::ContractTypeSpec for #ident #ty_generics {
             const TYPE_DEF: #krate::__contract_spec::ContractTypeDefView<'static> = #type_def;
         }
 
-        impl #krate::__contract_spec::ContractTypeRefSpec for #ident {
-            const INFO: #krate::__contract_spec::ContractTypeInfo<'static> = #krate::__contract_spec::ContractTypeInfo {
-                ty: #krate::__contract_spec::ContractTypeView::Named(
-                    <Self as #krate::__contract_spec::ContractTypeName>::NAME
-                ),
-            };
-
-            const __THRUPUT_SPEC_ANCHOR_ROOT: fn() -> usize = #anchor_fn_ident;
-
-            fn __thruput_spec_anchor() -> usize {
-                #anchor_fn_ident()
-            }
-        }
+        #type_ref_impl
 
         #raw_typedef
     })
+}
+
+/// The `ContractTypeRefSpec` impl. A generic type's reference passes its
+/// type arguments, and its anchor keeps their definitions too.
+fn type_ref_impl_tokens(
+    krate: &syn::Path,
+    ident: &syn::Ident,
+    params: &TypeParams,
+    anchor_fn_ident: &syn::Ident,
+) -> TokenStream {
+    if params.is_empty() {
+        return quote! {
+            impl #krate::__contract_spec::ContractTypeRefSpec for #ident {
+                const INFO: #krate::__contract_spec::ContractTypeInfo<'static> = #krate::__contract_spec::ContractTypeInfo {
+                    ty: #krate::__contract_spec::ContractTypeView::named(
+                        <Self as #krate::__contract_spec::ContractTypeName>::NAME
+                    ),
+                };
+
+                const __THRUPUT_SPEC_ANCHOR_ROOT: fn() -> usize = #anchor_fn_ident;
+
+                fn __thruput_spec_anchor() -> usize {
+                    #anchor_fn_ident()
+                }
+            }
+        };
+    }
+
+    let idents: Vec<_> = params.idents().collect();
+    quote! {
+        impl<#(#idents),*> #krate::__contract_spec::ContractTypeRefSpec for #ident<#(#idents),*>
+        where
+            #(#idents: #krate::__contract_spec::ContractTypeRefSpec),*
+        {
+            const INFO: #krate::__contract_spec::ContractTypeInfo<'static> = #krate::__contract_spec::ContractTypeInfo {
+                ty: #krate::__contract_spec::ContractTypeView::Named(
+                    #krate::__contract_spec::ContractNamedTypeView {
+                        name: <Self as #krate::__contract_spec::ContractTypeName>::NAME,
+                        args: &[#(<#idents as #krate::__contract_spec::ContractTypeRefSpec>::INFO.ty),*],
+                    }
+                ),
+            };
+
+            #[cfg_attr(target_arch = "riscv32", inline(never))]
+            #[cfg_attr(
+                target_arch = "riscv32",
+                unsafe(link_section = "thruputspecanchortextv0")
+            )]
+            fn __thruput_spec_anchor() -> usize {
+                let mut acc = #anchor_fn_ident();
+                #(
+                    acc = #krate::__contract_spec::mix_anchor_fn(
+                        acc,
+                        <#idents as #krate::__contract_spec::ContractTypeRefSpec>::__THRUPUT_SPEC_ANCHOR_ROOT,
+                    );
+                )*
+                acc
+            }
+        }
+    }
 }
 
 struct Args {
@@ -137,9 +191,13 @@ fn parse_args(input: &syn::DeriveInput) -> syn::Result<Args> {
     })
 }
 
+/// `instance` is the type whose `TYPE_DEF` is the definition: `ident`
+/// itself, or for a generic type, `ident` with each parameter replaced by its
+/// marker.
 fn emit_raw_typedef_fragment(
     krate: &syn::Path,
     ident: &syn::Ident,
+    instance: &TokenStream,
     export: bool,
 ) -> TokenStream {
     let fragment_ident = format_ident!("__thruput_spec_fragment_{ident}");
@@ -149,11 +207,11 @@ fn emit_raw_typedef_fragment(
 
     let fragment_variant = if export {
         quote! { #krate::__contract_spec::SpecFragmentView::ExportedTypeDef(
-            <#ident as #krate::__contract_spec::ContractTypeSpec>::TYPE_DEF
+            <#instance as #krate::__contract_spec::ContractTypeSpec>::TYPE_DEF
         ) }
     } else {
         quote! { #krate::__contract_spec::SpecFragmentView::TypeDef(
-            <#ident as #krate::__contract_spec::ContractTypeSpec>::TYPE_DEF
+            <#instance as #krate::__contract_spec::ContractTypeSpec>::TYPE_DEF
         ) }
     };
 
@@ -171,7 +229,7 @@ fn emit_raw_typedef_fragment(
 
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
-        #[unsafe(link_section = "thruputspecrawv5")]
+        #[unsafe(link_section = "thruputspecrawv6")]
         // `#[used]` keeps the section live through ELF linking so the CLI
         // can extract it.
         #[used]
@@ -186,14 +244,16 @@ fn emit_raw_typedef_fragment(
 
 fn struct_type_def_tokens(
     krate: &syn::Path,
-    _ident: &syn::Ident,
+    params: &TypeParams,
     fields: &syn::Fields,
 ) -> syn::Result<TokenStream> {
-    let field_tokens = struct_field_tokens(krate, fields)?;
+    let field_tokens = struct_field_tokens(krate, params, fields)?;
+    let type_params = params.names();
     Ok(quote! {
         #krate::__contract_spec::ContractTypeDefView::Struct(
             #krate::__contract_spec::ContractStructDefView {
                 name: <Self as #krate::__contract_spec::ContractTypeName>::NAME,
+                type_params: &[#(#type_params),*],
                 fields: &[#(#field_tokens),*],
             }
         )
@@ -202,13 +262,23 @@ fn struct_type_def_tokens(
 
 fn enum_type_def_tokens(
     krate: &syn::Path,
-    _ident: &syn::Ident,
+    params: &TypeParams,
     variants: &Punctuated<syn::Variant, syn::Token![,]>,
 ) -> syn::Result<TokenStream> {
     let discriminants = enum_discriminant_tokens(variants)?;
     let is_plain_enum = variants
         .iter()
         .all(|variant| matches!(variant.fields, syn::Fields::Unit));
+
+    // A plain enum's definition has no `type_params`, and no variant could
+    // use one anyway.
+    if is_plain_enum && !params.is_empty() {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "an enum without fields cannot be generic: no variant can use \
+             the type parameters",
+        ));
+    }
 
     if is_plain_enum {
         let variant_tokens = variants
@@ -240,7 +310,8 @@ fn enum_type_def_tokens(
         .zip(discriminants.iter())
         .map(|(variant, discriminant)| {
             let name = variant.ident.to_string();
-            let case_type = enum_variant_case_type_tokens(krate, variant)?;
+            let case_type =
+                enum_variant_case_type_tokens(krate, params, variant)?;
             Ok(quote! {
                 #krate::__contract_spec::ContractUnionCaseView {
                     name: #name,
@@ -251,10 +322,12 @@ fn enum_type_def_tokens(
         })
         .collect::<syn::Result<Vec<_>>>()?;
 
+    let type_params = params.names();
     Ok(quote! {
         #krate::__contract_spec::ContractTypeDefView::Union(
             #krate::__contract_spec::ContractUnionDefView {
                 name: <Self as #krate::__contract_spec::ContractTypeName>::NAME,
+                type_params: &[#(#type_params),*],
                 cases: &[#(#cases),*],
             }
         )
@@ -280,6 +353,7 @@ fn enum_discriminant_tokens(
 
 fn struct_field_tokens(
     krate: &syn::Path,
+    params: &TypeParams,
     fields: &syn::Fields,
 ) -> syn::Result<Vec<TokenStream>> {
     match fields {
@@ -289,7 +363,8 @@ fn struct_field_tokens(
             .map(|field| {
                 let name = field.ident.as_ref().unwrap().to_string();
                 let ty = common::contract::contract_type_view_tokens_in(
-                    krate, &field.ty,
+                    krate,
+                    &params.substitute(&field.ty),
                 )?;
                 Ok(quote! {
                     #krate::__contract_spec::ContractFieldView {
@@ -306,7 +381,8 @@ fn struct_field_tokens(
             .map(|(index, field)| {
                 let name = format!("_{index}");
                 let ty = common::contract::contract_type_view_tokens_in(
-                    krate, &field.ty,
+                    krate,
+                    &params.substitute(&field.ty),
                 )?;
                 Ok(quote! {
                     #krate::__contract_spec::ContractFieldView {
@@ -320,37 +396,28 @@ fn struct_field_tokens(
     }
 }
 
+/// The anchors of the field types, with each type parameter replaced by its
+/// marker: they keep the definitions the fields name. A generic type's
+/// arguments are anchored by its `ContractTypeRefSpec` impl instead.
 fn field_anchor_tokens(
     krate: &syn::Path,
+    params: &TypeParams,
     fields: &syn::Fields,
-) -> syn::Result<Vec<TokenStream>> {
-    match fields {
-        syn::Fields::Named(named) => named
-            .named
-            .iter()
-            .map(|field| field_anchor_token(krate, field))
-            .collect(),
-        syn::Fields::Unnamed(unnamed) => unnamed
-            .unnamed
-            .iter()
-            .map(|field| field_anchor_token(krate, field))
-            .collect(),
-        syn::Fields::Unit => Ok(vec![]),
-    }
-}
-
-fn field_anchor_token(
-    krate: &syn::Path,
-    field: &syn::Field,
-) -> syn::Result<TokenStream> {
-    let ty = &field.ty;
-    Ok(quote! {
-        <#ty as #krate::__contract_spec::ContractTypeRefSpec>::__THRUPUT_SPEC_ANCHOR_ROOT
-    })
+) -> Vec<TokenStream> {
+    fields
+        .iter()
+        .map(|field| {
+            let ty = params.substitute(&field.ty);
+            quote! {
+                <#ty as #krate::__contract_spec::ContractTypeRefSpec>::__THRUPUT_SPEC_ANCHOR_ROOT
+            }
+        })
+        .collect()
 }
 
 fn enum_variant_case_type_tokens(
     krate: &syn::Path,
+    params: &TypeParams,
     variant: &syn::Variant,
 ) -> syn::Result<TokenStream> {
     match &variant.fields {
@@ -363,7 +430,8 @@ fn enum_variant_case_type_tokens(
                 .iter()
                 .map(|f| {
                     common::contract::contract_type_view_tokens_in(
-                        krate, &f.ty,
+                        krate,
+                        &params.substitute(&f.ty),
                     )
                 })
                 .collect::<syn::Result<Vec<_>>>()?;
@@ -380,7 +448,8 @@ fn enum_variant_case_type_tokens(
                 .map(|field| {
                     let name = field.ident.as_ref().unwrap().to_string();
                     let ty = common::contract::contract_type_view_tokens_in(
-                        krate, &field.ty,
+                        krate,
+                        &params.substitute(&field.ty),
                     )?;
                     Ok(quote! {
                         #krate::__contract_spec::ContractFieldView {
@@ -401,18 +470,20 @@ fn enum_variant_case_type_tokens(
 
 fn enum_anchor_tokens(
     krate: &syn::Path,
+    params: &TypeParams,
     variants: &Punctuated<syn::Variant, syn::Token![,]>,
-) -> syn::Result<Vec<TokenStream>> {
-    let mut anchors = Vec::new();
-    for variant in variants {
-        anchors.extend(field_anchor_tokens(krate, &variant.fields)?);
-    }
-    Ok(anchors)
+) -> Vec<TokenStream> {
+    variants
+        .iter()
+        .flat_map(|variant| {
+            field_anchor_tokens(krate, params, &variant.fields)
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{enum_type_def_tokens, expand};
+    use super::{TypeParams, enum_type_def_tokens, expand};
     use crate::common::contract::sdk_crate_path;
 
     #[test]
@@ -425,8 +496,10 @@ mod tests {
             Min = -2147483647 - 1,
         };
 
+        let params =
+            TypeParams::new(&ident, &syn::Generics::default()).unwrap();
         let tokens =
-            enum_type_def_tokens(&sdk_crate_path(), &ident, &variants)
+            enum_type_def_tokens(&sdk_crate_path(), &params, &variants)
                 .unwrap()
                 .to_string();
         assert!(tokens.contains("- 2147483647 - 1"));
@@ -478,7 +551,7 @@ mod tests {
         assert!(
             tokens.contains(
                 "# [cfg (target_arch = \"riscv32\")] # [doc (hidden)] \
-                 # [unsafe (link_section = \"thruputspecrawv5\")] # [used] \
+                 # [unsafe (link_section = \"thruputspecrawv6\")] # [used] \
                  static __thruput_spec_raw_typedef_fragment_Envelope"
             ),
             "{tokens}"

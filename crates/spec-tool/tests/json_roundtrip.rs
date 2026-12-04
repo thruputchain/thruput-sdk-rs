@@ -1,9 +1,10 @@
 use thruput_contract_spec::{
     ContractArrayType, ContractEnumDef, ContractEnumVariant,
-    ContractExceptionType, ContractField, ContractSpec, ContractSpecId,
-    ContractSpecInterface, ContractSpecMethod, ContractSpecString,
-    ContractStructDef, ContractType, ContractTypeDef, ContractUnionCase,
-    ContractUnionCaseType, ContractUnionDef, ContractVectorType,
+    ContractExceptionType, ContractField, ContractNamedType, ContractSpec,
+    ContractSpecId, ContractSpecInterface, ContractSpecMethod,
+    ContractSpecString, ContractStructDef, ContractType, ContractTypeDef,
+    ContractUnionCase, ContractUnionCaseType, ContractUnionDef,
+    ContractVectorType,
 };
 use thruput_spec_tool::{parse_spec_json, spec_to_json};
 
@@ -19,6 +20,21 @@ fn id(value: &str) -> ContractSpecId {
         major: s("0"),
         module_path: s("testcrate"),
         declared: s(value),
+    }
+}
+
+/// A reference to the non-generic type `id`.
+fn named_of(id: ContractSpecId) -> ContractType {
+    named_with(id, vec![])
+}
+
+/// A reference to the type `id` with type arguments.
+fn named_with(id: ContractSpecId, args: Vec<ContractType>) -> ContractType {
+    ContractType::Named {
+        named: ContractNamedType {
+            name: id,
+            args: args.try_into().unwrap(),
+        },
     }
 }
 
@@ -218,9 +234,7 @@ fn named_type_roundtrips() {
                 effect: None,
                 name: s("get"),
                 args: vec![].try_into().unwrap(),
-                return_type: ContractType::Named {
-                    named: id("Payload"),
-                },
+                return_type: named_of(id("Payload")),
             }]
             .try_into()
             .unwrap(),
@@ -231,6 +245,7 @@ fn named_type_roundtrips() {
         type_defs: vec![ContractTypeDef::TypeDefStruct {
             struct_def: ContractStructDef {
                 name: id("Payload"),
+                type_params: vec![].try_into().unwrap(),
                 fields: vec![ContractField {
                     name: s("count"),
                     ty: ContractType::U32,
@@ -254,9 +269,7 @@ fn deeply_nested_types_roundtrip() {
     // Option<Vec<(Named, [u8; 32])>>
     let inner_tuple = ContractType::Tuple {
         tuple: vec![
-            ContractType::Named {
-                named: id("Widget"),
-            },
+            named_of(id("Widget")),
             ContractType::Array {
                 array: ContractArrayType {
                     element: Box::new(ContractType::U8),
@@ -302,6 +315,7 @@ fn deeply_nested_types_roundtrip() {
         type_defs: vec![ContractTypeDef::TypeDefStruct {
             struct_def: ContractStructDef {
                 name: id("Widget"),
+                type_params: vec![].try_into().unwrap(),
                 fields: vec![ContractField {
                     name: s("id"),
                     ty: ContractType::U64,
@@ -324,6 +338,7 @@ fn struct_typedef_roundtrips() {
     roundtrip(&spec_with_typedef(ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id("Point"),
+            type_params: vec![].try_into().unwrap(),
             fields: vec![
                 ContractField {
                     name: s("x"),
@@ -345,6 +360,7 @@ fn empty_struct_roundtrips() {
     roundtrip(&spec_with_typedef(ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id("Unit"),
+            type_params: vec![].try_into().unwrap(),
             fields: vec![].try_into().unwrap(),
         },
     }));
@@ -405,6 +421,7 @@ fn union_with_void_case_roundtrips() {
     roundtrip(&spec_with_typedef(ContractTypeDef::TypeDefUnion {
         union_def: ContractUnionDef {
             name: id("MaybeData"),
+            type_params: vec![].try_into().unwrap(),
             cases: vec![
                 ContractUnionCase {
                     name: s("None"),
@@ -430,6 +447,7 @@ fn union_with_struct_case_roundtrips() {
     roundtrip(&spec_with_typedef(ContractTypeDef::TypeDefUnion {
         union_def: ContractUnionDef {
             name: id("Envelope"),
+            type_params: vec![].try_into().unwrap(),
             cases: vec![
                 ContractUnionCase {
                     name: s("Empty"),
@@ -481,12 +499,8 @@ fn interface_with_throws_roundtrips() {
             name: s("Fallible"),
             vers: s("0.1.0"),
             throws: vec![
-                exn(ContractType::Named {
-                    named: id("AppError"),
-                }),
-                exn(ContractType::Named {
-                    named: id("AuthError"),
-                }),
+                exn(named_of(id("AppError"))),
+                exn(named_of(id("AuthError"))),
             ]
             .try_into()
             .unwrap(),
@@ -584,11 +598,9 @@ fn kitchen_sink_roundtrips() {
             ContractSpecInterface {
                 name: s("TokenInterface"),
                 vers: s("1.0.0"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("TokenError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("TokenError")))]
+                    .try_into()
+                    .unwrap(),
                 methods: vec![
                     ContractSpecMethod {
                         effect: None,
@@ -622,9 +634,7 @@ fn kitchen_sink_roundtrips() {
                         effect: None,
                         name: s("metadata"),
                         args: vec![].try_into().unwrap(),
-                        return_type: ContractType::Named {
-                            named: id("TokenMeta"),
-                        },
+                        return_type: named_of(id("TokenMeta")),
                     },
                 ]
                 .try_into()
@@ -673,6 +683,7 @@ fn kitchen_sink_roundtrips() {
             ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("TokenMeta"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![
                         ContractField {
                             name: s("name"),
@@ -705,6 +716,7 @@ fn kitchen_sink_roundtrips() {
             ContractTypeDef::TypeDefUnion {
                 union_def: ContractUnionDef {
                     name: id("Event"),
+                    type_params: vec![].try_into().unwrap(),
                     cases: vec![
                         ContractUnionCase {
                             name: s("Transfer"),
@@ -771,9 +783,7 @@ fn xdr_to_json_to_xdr_roundtrips() {
         interfaces: vec![ContractSpecInterface {
             name: s("Iface"),
             vers: s("0.1.0"),
-            throws: vec![exn(ContractType::Named { named: id("Err") })]
-                .try_into()
-                .unwrap(),
+            throws: vec![exn(named_of(id("Err")))].try_into().unwrap(),
             methods: vec![ContractSpecMethod {
                 effect: None,
                 name: s("run"),
@@ -872,9 +882,7 @@ fn spec_with_typedef(type_def: ContractTypeDef) -> ContractSpec {
                 effect: None,
                 name: s("get"),
                 args: vec![].try_into().unwrap(),
-                return_type: ContractType::Named {
-                    named: name.clone(),
-                },
+                return_type: named_of(name.clone()),
             }]
             .try_into()
             .unwrap(),
@@ -946,29 +954,18 @@ fn spec_with_events_roundtrips() {
     );
 }
 
+fn signed_token(payload: ContractType) -> ContractType {
+    ContractType::SignedToken {
+        signed_token_payload: Box::new(payload),
+    }
+}
+
 #[test]
 fn signed_token_types_roundtrip() {
-    let signed_named = ContractType::SignedToken {
-        signed_token_preimage:
-            thruput_contract_spec::ContractSignedTokenPreimage {
-                preimage_type: Some(Box::new(ContractType::Named {
-                    named: id("TransferAuth"),
-                })),
-            },
-    };
-    // A nested token whose child is an erased token (`None` preimage,
+    let signed_named = signed_token(named_of(id("TransferAuth")));
+    // A nested token whose child is an erased token (`Opaque` payload,
     // i.e. Signed<Opaque>).
-    let signed_nested = ContractType::SignedToken {
-        signed_token_preimage:
-            thruput_contract_spec::ContractSignedTokenPreimage {
-                preimage_type: Some(Box::new(ContractType::SignedToken {
-                    signed_token_preimage:
-                        thruput_contract_spec::ContractSignedTokenPreimage {
-                            preimage_type: None,
-                        },
-                })),
-            },
-    };
+    let signed_nested = signed_token(signed_token(ContractType::Opaque));
 
     roundtrip(&ContractSpec {
         interfaces: vec![ContractSpecInterface {
@@ -1000,6 +997,7 @@ fn signed_token_types_roundtrip() {
         type_defs: vec![ContractTypeDef::TypeDefStruct {
             struct_def: ContractStructDef {
                 name: id("TransferAuth"),
+                type_params: vec![].try_into().unwrap(),
                 fields: vec![ContractField {
                     name: s("amount"),
                     ty: ContractType::U64,
@@ -1027,21 +1025,11 @@ fn render_spec_json_renders_signed_token() {
                 args: vec![
                     ContractField {
                         name: s("auth"),
-                        ty: ContractType::SignedToken {
-                            signed_token_preimage:
-                                thruput_contract_spec::ContractSignedTokenPreimage {
-                                    preimage_type: Some(Box::new(ContractType::U64)),
-                                },
-                        },
+                        ty: signed_token(ContractType::U64),
                     },
                     ContractField {
                         name: s("erased"),
-                        ty: ContractType::SignedToken {
-                            signed_token_preimage:
-                                thruput_contract_spec::ContractSignedTokenPreimage {
-                                    preimage_type: None,
-                                },
-                        },
+                        ty: signed_token(ContractType::Opaque),
                     },
                 ]
                 .try_into()
@@ -1061,10 +1049,124 @@ fn render_spec_json_renders_signed_token() {
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(
         value["interfaces"][0]["methods"][0]["args"][0]["type"],
-        serde_json::json!({"kind": "signed_token", "preimage": {"kind": "u64"}})
+        serde_json::json!({"kind": "signed_token", "payload": {"kind": "u64"}})
     );
     assert_eq!(
         value["interfaces"][0]["methods"][0]["args"][1]["type"],
-        serde_json::json!({"kind": "signed_token", "preimage": null})
+        serde_json::json!({"kind": "signed_token", "payload": {"kind": "opaque"}})
     );
+}
+
+#[test]
+fn generic_types_and_new_kinds_roundtrip() {
+    let param = |name: &str| ContractType::TypeParam {
+        type_param: s(name),
+    };
+    let encoded = |inner: ContractType| ContractType::Encoded {
+        encoded_inner: Box::new(inner),
+    };
+    let any_of = ContractType::AnyOf {
+        any_of: vec![named_of(id("Payload")), ContractType::U64]
+            .try_into()
+            .unwrap(),
+    };
+
+    roundtrip(&ContractSpec {
+        interfaces: vec![ContractSpecInterface {
+            name: s("Generic"),
+            vers: s("0.1.0"),
+            throws: vec![].try_into().unwrap(),
+            methods: vec![ContractSpecMethod {
+                effect: None,
+                name: s("run"),
+                args: vec![
+                    ContractField {
+                        name: s("boxed"),
+                        ty: named_with(id("Boxed"), vec![ContractType::U32]),
+                    },
+                    ContractField {
+                        name: s("auth"),
+                        ty: signed_token(any_of),
+                    },
+                    ContractField {
+                        name: s("erased"),
+                        ty: signed_token(ContractType::Opaque),
+                    },
+                    ContractField {
+                        name: s("raw"),
+                        ty: encoded(ContractType::Opaque),
+                    },
+                ]
+                .try_into()
+                .unwrap(),
+                return_type: named_with(
+                    id("Either"),
+                    vec![ContractType::U32, named_of(id("Payload"))],
+                ),
+            }]
+            .try_into()
+            .unwrap(),
+        }]
+        .try_into()
+        .unwrap(),
+        type_defs: vec![
+            ContractTypeDef::TypeDefStruct {
+                struct_def: ContractStructDef {
+                    name: id("Boxed"),
+                    type_params: vec![s("T")].try_into().unwrap(),
+                    fields: vec![
+                        ContractField {
+                            name: s("value"),
+                            ty: param("T"),
+                        },
+                        ContractField {
+                            name: s("raw"),
+                            ty: encoded(param("T")),
+                        },
+                    ]
+                    .try_into()
+                    .unwrap(),
+                },
+            },
+            ContractTypeDef::TypeDefUnion {
+                union_def: ContractUnionDef {
+                    name: id("Either"),
+                    type_params: vec![s("L"), s("R")].try_into().unwrap(),
+                    cases: vec![
+                        ContractUnionCase {
+                            name: s("Left"),
+                            discriminant: 0,
+                            case_type: ContractUnionCaseType::UnionCaseTuple {
+                                tuple: vec![param("L")].try_into().unwrap(),
+                            },
+                        },
+                        ContractUnionCase {
+                            name: s("Right"),
+                            discriminant: 1,
+                            case_type: ContractUnionCaseType::UnionCaseTuple {
+                                tuple: vec![param("R")].try_into().unwrap(),
+                            },
+                        },
+                    ]
+                    .try_into()
+                    .unwrap(),
+                },
+            },
+            ContractTypeDef::TypeDefStruct {
+                struct_def: ContractStructDef {
+                    name: id("Payload"),
+                    type_params: vec![].try_into().unwrap(),
+                    fields: vec![ContractField {
+                        name: s("amount"),
+                        ty: ContractType::U64,
+                    }]
+                    .try_into()
+                    .unwrap(),
+                },
+            },
+        ]
+        .try_into()
+        .unwrap(),
+        events: vec![].try_into().unwrap(),
+    });
 }

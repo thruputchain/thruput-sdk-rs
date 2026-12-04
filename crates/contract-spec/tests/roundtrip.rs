@@ -3,11 +3,11 @@ use thruput_contract_spec::{
     ContractEnumDefView, ContractEnumVariant, ContractEnumVariantView,
     ContractEventDef, ContractEventDefView, ContractExceptionType,
     ContractExceptionTypeView, ContractField, ContractFieldView,
-    ContractSignedTokenPreimage, ContractSpec, ContractSpecId,
+    ContractNamedType, ContractNamedTypeView, ContractSpec, ContractSpecId,
     ContractSpecIdView, ContractSpecInterface, ContractSpecInterfaceView,
     ContractSpecMethod, ContractSpecMethodView, ContractSpecString,
-    ContractSpecView, ContractStructDefView, ContractType, ContractTypeDef,
-    ContractTypeDefView, ContractTypeInfo, ContractTypeName,
+    ContractSpecView, ContractStructDef, ContractStructDefView, ContractType,
+    ContractTypeDef, ContractTypeDefView, ContractTypeInfo, ContractTypeName,
     ContractTypeRefSpec, ContractTypeSpec, ContractTypeView,
     ContractUnionCase, ContractUnionCaseType, ContractUnionCaseTypeView,
     ContractUnionCaseView, ContractUnionDef, ContractUnionDefView,
@@ -63,6 +63,21 @@ fn id(declared: &str) -> ContractSpecId {
     }
 }
 
+/// A reference to the non-generic fixture type `declared`, owned.
+fn named(declared: &str) -> ContractType {
+    named_with(declared, vec![])
+}
+
+/// A reference to the fixture type `declared` with type arguments, owned.
+fn named_with(declared: &str, args: Vec<ContractType>) -> ContractType {
+    ContractType::Named {
+        named: ContractNamedType {
+            name: id(declared),
+            args: args.try_into().unwrap(),
+        },
+    }
+}
+
 /// The same fixture id, as the const view.
 const fn idv(declared: &'static str) -> ContractSpecIdView<'static> {
     ContractSpecIdView {
@@ -88,9 +103,7 @@ fn contract_spec_roundtrips_through_xdr() {
             vers: s("0.1.0"),
             throws: vec![ContractExceptionType {
                 selector: 0xDEAD,
-                ty: ContractType::Named {
-                    named: id("DemoError"),
-                },
+                ty: named("DemoError"),
             }]
             .try_into()
             .unwrap(),
@@ -148,10 +161,19 @@ fn contract_spec_roundtrips_through_xdr() {
     assert_eq!(decoded, spec);
 }
 
+/// `AnyOf(Payload, u64)`, owned.
+fn any_of_owned() -> ContractType {
+    ContractType::AnyOf {
+        any_of: vec![named("Payload"), ContractType::U64]
+            .try_into()
+            .unwrap(),
+    }
+}
+
 #[test]
 fn borrowed_views_convert_to_owned_model() {
-    let named_payload = ContractTypeView::Named(idv("Payload"));
-    let named_error = ContractTypeView::Named(idv("DemoError"));
+    let named_payload = ContractTypeView::named(idv("Payload"));
+    let named_error = ContractTypeView::named(idv("DemoError"));
     let field_views = [ContractFieldView {
         name: "count",
         ty: ContractTypeView::U32,
@@ -186,6 +208,12 @@ fn borrowed_views_convert_to_owned_model() {
         element: &named_payload,
         max_len: u32::MAX,
     });
+    let any_of_members = [named_payload, ContractTypeView::U64];
+    let any_of = ContractTypeView::AnyOf(&any_of_members);
+    let boxed_u64 = ContractTypeView::Named(ContractNamedTypeView {
+        name: idv("Boxed"),
+        args: &[ContractTypeView::U64],
+    });
     let tuple_items = [
         ContractTypeView::Void,
         ContractTypeView::Bool,
@@ -200,14 +228,23 @@ fn borrowed_views_convert_to_owned_model() {
         ContractTypeView::Address,
         option_named_error,
         vec_named_payload,
-        ContractTypeView::Named(idv("Payload")),
+        ContractTypeView::named(idv("Payload")),
         ContractTypeView::U8,
         ContractTypeView::Array(ContractArrayTypeView {
             element: &ContractTypeView::U8,
             len: 32,
         }),
-        ContractTypeView::SignedToken(Some(&named_payload)),
-        ContractTypeView::SignedToken(None),
+        ContractTypeView::SignedToken(&named_payload),
+        ContractTypeView::SignedToken(&ContractTypeView::Opaque),
+        ContractTypeView::SignedToken(&any_of),
+        ContractTypeView::U256,
+        ContractTypeView::I256,
+        ContractTypeView::Encoded(&named_payload),
+        ContractTypeView::Encoded(&ContractTypeView::Opaque),
+        ContractTypeView::Opaque,
+        any_of,
+        ContractTypeView::TypeParam("T"),
+        boxed_u64,
     ];
     let methods = [ContractSpecMethodView {
         effect: None,
@@ -225,9 +262,14 @@ fn borrowed_views_convert_to_owned_model() {
         throws: &interface_throws,
         methods: &methods,
     }];
+    let boxed_fields = [ContractFieldView {
+        name: "value",
+        ty: ContractTypeView::TypeParam("T"),
+    }];
     let type_defs = [
         ContractTypeDefView::Struct(ContractStructDefView {
             name: idv("Payload"),
+            type_params: &[],
             fields: &field_views,
         }),
         ContractTypeDefView::Enum(ContractEnumDefView {
@@ -236,7 +278,13 @@ fn borrowed_views_convert_to_owned_model() {
         }),
         ContractTypeDefView::Union(ContractUnionDefView {
             name: idv("Envelope"),
+            type_params: &[],
             cases: &case_views,
+        }),
+        ContractTypeDefView::Struct(ContractStructDefView {
+            name: idv("Boxed"),
+            type_params: &["T"],
+            fields: &boxed_fields,
         }),
     ];
     let event_topics = [ContractFieldView {
@@ -261,7 +309,7 @@ fn borrowed_views_convert_to_owned_model() {
     });
 
     assert_eq!(owned.interfaces.len(), 1);
-    assert_eq!(owned.type_defs.len(), 3);
+    assert_eq!(owned.type_defs.len(), 4);
     assert_eq!(
         owned.events.as_slice(),
         &[ContractEventDef {
@@ -275,9 +323,7 @@ fn borrowed_views_convert_to_owned_model() {
             .unwrap(),
             fields: vec![ContractField {
                 name: s("payload"),
-                ty: ContractType::Named {
-                    named: id("Payload")
-                },
+                ty: named("Payload"),
             }]
             .try_into()
             .unwrap(),
@@ -287,9 +333,7 @@ fn borrowed_views_convert_to_owned_model() {
         owned.interfaces[0].throws.as_slice(),
         &[ContractExceptionType {
             selector: 0xDEAD,
-            ty: ContractType::Named {
-                named: id("DemoError")
-            },
+            ty: named("DemoError"),
         }]
     );
     assert_eq!(
@@ -308,21 +352,15 @@ fn borrowed_views_convert_to_owned_model() {
                 ContractType::Bytes,
                 ContractType::Address,
                 ContractType::Option {
-                    option_inner: Box::new(ContractType::Named {
-                        named: id("DemoError"),
-                    }),
+                    option_inner: Box::new(named("DemoError")),
                 },
                 ContractType::Vector {
                     vector: ContractVectorType {
-                        element: Box::new(ContractType::Named {
-                            named: id("Payload"),
-                        }),
+                        element: Box::new(named("Payload")),
                         max_len: u32::MAX,
                     },
                 },
-                ContractType::Named {
-                    named: id("Payload")
-                },
+                named("Payload"),
                 ContractType::U8,
                 ContractType::Array {
                     array: ContractArrayType {
@@ -331,20 +369,44 @@ fn borrowed_views_convert_to_owned_model() {
                     },
                 },
                 ContractType::SignedToken {
-                    signed_token_preimage: ContractSignedTokenPreimage {
-                        preimage_type: Some(Box::new(ContractType::Named {
-                            named: id("Payload"),
-                        })),
-                    },
+                    signed_token_payload: Box::new(named("Payload")),
                 },
                 ContractType::SignedToken {
-                    signed_token_preimage: ContractSignedTokenPreimage {
-                        preimage_type: None,
-                    },
+                    signed_token_payload: Box::new(ContractType::Opaque),
                 },
+                ContractType::SignedToken {
+                    signed_token_payload: Box::new(any_of_owned()),
+                },
+                ContractType::U256,
+                ContractType::I256,
+                ContractType::Encoded {
+                    encoded_inner: Box::new(named("Payload")),
+                },
+                ContractType::Encoded {
+                    encoded_inner: Box::new(ContractType::Opaque),
+                },
+                ContractType::Opaque,
+                any_of_owned(),
+                ContractType::TypeParam { type_param: s("T") },
+                named_with("Boxed", vec![ContractType::U64]),
             ]
             .try_into()
             .unwrap()
+        }
+    );
+    assert_eq!(
+        owned.type_defs[3],
+        ContractTypeDef::TypeDefStruct {
+            struct_def: ContractStructDef {
+                name: id("Boxed"),
+                type_params: vec![s("T")].try_into().unwrap(),
+                fields: vec![ContractField {
+                    name: s("value"),
+                    ty: ContractType::TypeParam { type_param: s("T") },
+                }]
+                .try_into()
+                .unwrap(),
+            }
         }
     );
     assert_eq!(
@@ -352,6 +414,7 @@ fn borrowed_views_convert_to_owned_model() {
         ContractTypeDef::TypeDefUnion {
             union_def: ContractUnionDef {
                 name: id("Envelope"),
+                type_params: vec![].try_into().unwrap(),
                 cases: vec![
                     ContractUnionCase {
                         name: s("Wrapped"),
@@ -359,9 +422,7 @@ fn borrowed_views_convert_to_owned_model() {
                         case_type: ContractUnionCaseType::UnionCaseStruct {
                             struct_fields: vec![ContractField {
                                 name: s("payload"),
-                                ty: ContractType::Named {
-                                    named: id("Payload")
-                                },
+                                ty: named("Payload"),
                             },]
                             .try_into()
                             .unwrap(),
@@ -371,11 +432,7 @@ fn borrowed_views_convert_to_owned_model() {
                         name: s("Packed"),
                         discriminant: 2,
                         case_type: ContractUnionCaseType::UnionCaseTuple {
-                            tuple: vec![ContractType::Named {
-                                named: id("Payload")
-                            },]
-                            .try_into()
-                            .unwrap(),
+                            tuple: vec![named("Payload"),].try_into().unwrap(),
                         },
                     },
                 ]
@@ -390,7 +447,7 @@ fn borrowed_views_convert_to_owned_model() {
 fn fragment_and_view_conversions_roundtrip() {
     let interface_throws = [ContractExceptionTypeView {
         selector: 0xDEAD,
-        ty: ContractTypeView::Named(idv("DemoError")),
+        ty: ContractTypeView::named(idv("DemoError")),
     }];
     let interface = SpecInterfaceFragmentView {
         interface_name: "Named",
@@ -408,13 +465,14 @@ fn fragment_and_view_conversions_roundtrip() {
             name: "ping",
             args: &[ContractFieldView {
                 name: "payload",
-                ty: ContractTypeView::Named(idv("Payload")),
+                ty: ContractTypeView::named(idv("Payload")),
             }],
             return_type: ContractTypeView::Void,
         },
     };
     let type_def = ContractTypeDefView::Union(ContractUnionDefView {
         name: idv("Envelope"),
+        type_params: &[],
         cases: &[ContractUnionCaseView {
             name: "Empty",
             discriminant: 0,
@@ -445,6 +503,7 @@ fn fragment_and_view_conversions_roundtrip() {
         ContractTypeDef::TypeDefUnion {
             union_def: thruput_contract_spec::ContractUnionDef {
                 name: id("Envelope"),
+                type_params: vec![].try_into().unwrap(),
                 cases: vec![thruput_contract_spec::ContractUnionCase {
                     name: s("Empty"),
                     discriminant: 0,
@@ -473,7 +532,7 @@ fn fragment_and_view_conversions_roundtrip() {
 fn borrowed_fragment_views_roundtrip_into_owned_fragments_via_txs() {
     let interface_throws = [ContractExceptionTypeView {
         selector: 0xDEAD,
-        ty: ContractTypeView::Named(idv("DemoError")),
+        ty: ContractTypeView::named(idv("DemoError")),
     }];
     let interface = SpecFragmentView::Interface(SpecInterfaceFragmentView {
         interface_name: "Named",
@@ -491,7 +550,7 @@ fn borrowed_fragment_views_roundtrip_into_owned_fragments_via_txs() {
             name: "ping",
             args: &[ContractFieldView {
                 name: "payload",
-                ty: ContractTypeView::Named(idv("Payload")),
+                ty: ContractTypeView::named(idv("Payload")),
             }],
             return_type: ContractTypeView::Void,
         },
@@ -499,6 +558,7 @@ fn borrowed_fragment_views_roundtrip_into_owned_fragments_via_txs() {
     let type_def = SpecFragmentView::TypeDef(ContractTypeDefView::Struct(
         ContractStructDefView {
             name: idv("Payload"),
+            type_params: &[],
             fields: &[ContractFieldView {
                 name: "count",
                 ty: ContractTypeView::U32,
@@ -514,7 +574,7 @@ fn borrowed_fragment_views_roundtrip_into_owned_fragments_via_txs() {
         }],
         fields: &[ContractFieldView {
             name: "payload",
-            ty: ContractTypeView::Named(idv("Payload")),
+            ty: ContractTypeView::named(idv("Payload")),
         }],
     });
 
@@ -544,7 +604,7 @@ fn borrowed_fragment_views_have_const_txs_writers() {
     const THROWS: [ContractExceptionTypeView<'static>; 1] =
         [ContractExceptionTypeView {
             selector: 0xDEAD,
-            ty: ContractTypeView::Named(idv("DemoError")),
+            ty: ContractTypeView::named(idv("DemoError")),
         }];
     const FRAGMENT: SpecInterfaceFragmentView<'static> =
         SpecInterfaceFragmentView {
@@ -598,12 +658,7 @@ fn enum_numbering_and_fragment_tags_are_pinned() {
         },
         13,
     );
-    assert_xdr_tag(
-        &ContractType::Named {
-            named: id("DemoError"),
-        },
-        14,
-    );
+    assert_xdr_tag(&named("DemoError"), 14);
     assert_xdr_tag(&ContractType::U8, 15);
     assert_xdr_tag(
         &ContractType::Array {
@@ -616,25 +671,27 @@ fn enum_numbering_and_fragment_tags_are_pinned() {
     );
     assert_xdr_tag(
         &ContractType::SignedToken {
-            signed_token_preimage: ContractSignedTokenPreimage {
-                preimage_type: Some(Box::new(ContractType::U64)),
-            },
+            signed_token_payload: Box::new(ContractType::U64),
         },
         17,
     );
+    assert_xdr_tag(&ContractType::U256, 18);
+    assert_xdr_tag(&ContractType::I256, 19);
     assert_xdr_tag(
-        &ContractType::SignedToken {
-            signed_token_preimage: ContractSignedTokenPreimage {
-                preimage_type: None,
-            },
+        &ContractType::Encoded {
+            encoded_inner: Box::new(ContractType::Opaque),
         },
-        17,
+        20,
     );
+    assert_xdr_tag(&ContractType::Opaque, 21);
+    assert_xdr_tag(&any_of_owned(), 22);
+    assert_xdr_tag(&ContractType::TypeParam { type_param: s("T") }, 23);
 
     assert_xdr_tag(
         &ContractTypeDef::TypeDefStruct {
             struct_def: thruput_contract_spec::ContractStructDef {
                 name: id("Payload"),
+                type_params: vec![].try_into().unwrap(),
                 fields: vec![].try_into().unwrap(),
             },
         },
@@ -653,6 +710,7 @@ fn enum_numbering_and_fragment_tags_are_pinned() {
         &ContractTypeDef::TypeDefUnion {
             union_def: thruput_contract_spec::ContractUnionDef {
                 name: id("Envelope"),
+                type_params: vec![].try_into().unwrap(),
                 cases: vec![].try_into().unwrap(),
             },
         },
@@ -714,45 +772,225 @@ fn enum_numbering_and_fragment_tags_are_pinned() {
     assert_xdr_tag(&SpecFragment::ExportedSpecEvent { event_def }, 5);
 }
 
-#[test]
-fn signed_token_view_matches_owned_wire_encoding() {
-    // The view's `SignedToken(&inner)` must encode byte-identically to the
-    // owned model's `SignedToken { signed_token_preimage }` node.
-    let view = ContractTypeView::SignedToken(Some(&ContractTypeView::Named(
-        idv("TransferAuth"),
-    )));
+/// Converts `view` to the owned model, checks it against `expected`, and
+/// checks that both forms encode to the same bytes and decode back.
+fn assert_view_matches_owned(
+    view: ContractTypeView<'_>,
+    expected: ContractType,
+) {
     let owned = ContractType::from(view);
-    assert_eq!(
-        owned,
-        ContractType::SignedToken {
-            signed_token_preimage: ContractSignedTokenPreimage {
-                preimage_type: Some(Box::new(ContractType::Named {
-                    named: id("TransferAuth"),
-                })),
-            },
-        }
-    );
-    assert_eq!(encode(&view).unwrap(), encode(&owned).unwrap());
+    assert_eq!(owned, expected);
+    let bytes = encode(&owned).unwrap();
+    assert_eq!(encode(&view).unwrap(), bytes);
+    assert_eq!(txs::encode(&view).unwrap(), txs::encode(&owned).unwrap());
+    assert_eq!(decode::<ContractType>(&bytes).unwrap(), owned);
+}
 
-    // An erased (opaque) preimage: `None` on both sides of the model.
-    let opaque = ContractTypeView::SignedToken(None);
-    let owned_opaque = ContractType::from(opaque);
-    assert_eq!(
-        owned_opaque,
+#[test]
+fn signed_token_payload_types_roundtrip() {
+    // One payload type.
+    assert_view_matches_owned(
+        ContractTypeView::SignedToken(&ContractTypeView::named(idv(
+            "TransferAuth",
+        ))),
         ContractType::SignedToken {
-            signed_token_preimage: ContractSignedTokenPreimage {
-                preimage_type: None,
-            },
-        }
+            signed_token_payload: Box::new(named("TransferAuth")),
+        },
     );
-    assert_eq!(encode(&opaque).unwrap(), encode(&owned_opaque).unwrap());
+
+    // An erased payload is `Opaque`, not an absent payload.
+    assert_view_matches_owned(
+        ContractTypeView::SignedToken(&ContractTypeView::Opaque),
+        ContractType::SignedToken {
+            signed_token_payload: Box::new(ContractType::Opaque),
+        },
+    );
+
+    // Any one of several payload types.
+    assert_view_matches_owned(
+        ContractTypeView::SignedToken(&ContractTypeView::AnyOf(&[
+            ContractTypeView::named(idv("Payload")),
+            ContractTypeView::U64,
+        ])),
+        ContractType::SignedToken {
+            signed_token_payload: Box::new(any_of_owned()),
+        },
+    );
 
     // Nested child tokens spec recursively.
-    let nested = ContractTypeView::SignedToken(Some(
-        &ContractTypeView::SignedToken(None),
-    ));
-    let owned_nested = ContractType::from(nested);
-    assert_eq!(encode(&nested).unwrap(), encode(&owned_nested).unwrap());
+    assert_view_matches_owned(
+        ContractTypeView::SignedToken(&ContractTypeView::SignedToken(
+            &ContractTypeView::Opaque,
+        )),
+        ContractType::SignedToken {
+            signed_token_payload: Box::new(ContractType::SignedToken {
+                signed_token_payload: Box::new(ContractType::Opaque),
+            }),
+        },
+    );
+}
+
+#[test]
+fn encoded_opaque_any_of_and_type_param_roundtrip() {
+    assert_view_matches_owned(
+        ContractTypeView::Encoded(&ContractTypeView::named(idv("Payload"))),
+        ContractType::Encoded {
+            encoded_inner: Box::new(named("Payload")),
+        },
+    );
+    assert_view_matches_owned(
+        ContractTypeView::Encoded(&ContractTypeView::Opaque),
+        ContractType::Encoded {
+            encoded_inner: Box::new(ContractType::Opaque),
+        },
+    );
+    assert_view_matches_owned(ContractTypeView::Opaque, ContractType::Opaque);
+    assert_view_matches_owned(
+        ContractTypeView::AnyOf(&[
+            ContractTypeView::named(idv("Payload")),
+            ContractTypeView::U64,
+        ]),
+        any_of_owned(),
+    );
+    assert_view_matches_owned(
+        ContractTypeView::TypeParam("T"),
+        ContractType::TypeParam { type_param: s("T") },
+    );
+}
+
+#[test]
+fn named_type_args_roundtrip() {
+    // A non-generic reference carries no args, in both forms.
+    assert_view_matches_owned(
+        ContractTypeView::named(idv("Payload")),
+        named("Payload"),
+    );
+    assert_eq!(
+        ContractTypeView::named(idv("Payload")),
+        ContractTypeView::Named(ContractNamedTypeView {
+            name: idv("Payload"),
+            args: &[],
+        })
+    );
+
+    // Args keep their order and may themselves be generic references.
+    assert_view_matches_owned(
+        ContractTypeView::Named(ContractNamedTypeView {
+            name: idv("Pair"),
+            args: &[
+                ContractTypeView::U64,
+                ContractTypeView::Named(ContractNamedTypeView {
+                    name: idv("Boxed"),
+                    args: &[ContractTypeView::TypeParam("T")],
+                }),
+            ],
+        }),
+        named_with(
+            "Pair",
+            vec![
+                ContractType::U64,
+                named_with(
+                    "Boxed",
+                    vec![ContractType::TypeParam { type_param: s("T") }],
+                ),
+            ],
+        ),
+    );
+}
+
+#[test]
+fn type_params_roundtrip_on_struct_and_union_defs() {
+    let struct_view = ContractTypeDefView::Struct(ContractStructDefView {
+        name: idv("Pair"),
+        type_params: &["A", "B"],
+        fields: &[
+            ContractFieldView {
+                name: "first",
+                ty: ContractTypeView::TypeParam("A"),
+            },
+            ContractFieldView {
+                name: "second",
+                ty: ContractTypeView::TypeParam("B"),
+            },
+        ],
+    });
+    let union_view = ContractTypeDefView::Union(ContractUnionDefView {
+        name: idv("Maybe"),
+        type_params: &["T"],
+        cases: &[
+            ContractUnionCaseView {
+                name: "Nothing",
+                discriminant: 0,
+                case_type: ContractUnionCaseTypeView::Void,
+            },
+            ContractUnionCaseView {
+                name: "Just",
+                discriminant: 1,
+                case_type: ContractUnionCaseTypeView::Tuple(&[
+                    ContractTypeView::TypeParam("T"),
+                ]),
+            },
+        ],
+    });
+    let param = |name: &str| ContractType::TypeParam {
+        type_param: s(name),
+    };
+    let expected = [
+        ContractTypeDef::TypeDefStruct {
+            struct_def: ContractStructDef {
+                name: id("Pair"),
+                type_params: vec![s("A"), s("B")].try_into().unwrap(),
+                fields: vec![
+                    ContractField {
+                        name: s("first"),
+                        ty: param("A"),
+                    },
+                    ContractField {
+                        name: s("second"),
+                        ty: param("B"),
+                    },
+                ]
+                .try_into()
+                .unwrap(),
+            },
+        },
+        ContractTypeDef::TypeDefUnion {
+            union_def: ContractUnionDef {
+                name: id("Maybe"),
+                type_params: vec![s("T")].try_into().unwrap(),
+                cases: vec![
+                    ContractUnionCase {
+                        name: s("Nothing"),
+                        discriminant: 0,
+                        case_type: ContractUnionCaseType::UnionCaseVoid,
+                    },
+                    ContractUnionCase {
+                        name: s("Just"),
+                        discriminant: 1,
+                        case_type: ContractUnionCaseType::UnionCaseTuple {
+                            tuple: vec![param("T")].try_into().unwrap(),
+                        },
+                    },
+                ]
+                .try_into()
+                .unwrap(),
+            },
+        },
+    ];
+
+    for (view, expected) in [struct_view, union_view].into_iter().zip(expected)
+    {
+        let owned = ContractTypeDef::from(view);
+        assert_eq!(owned, expected);
+        assert_eq!(txs::encode(&view).unwrap(), txs::encode(&owned).unwrap());
+
+        // Through the raw fragment form the macros emit, too.
+        let fragment = SpecFragmentView::TypeDef(view);
+        let decoded: SpecFragment =
+            txs::decode(&txs::encode(&fragment).unwrap()).unwrap();
+        assert_eq!(decoded, SpecFragment::from(fragment));
+        assert_eq!(decoded, SpecFragment::SpecTypeDef { type_def: expected });
+    }
 }
 
 #[test]
@@ -767,6 +1005,7 @@ fn contract_type_spec_helpers_are_derived_from_type_def() {
         const TYPE_DEF: ContractTypeDefView<'static> =
             ContractTypeDefView::Struct(ContractStructDefView {
                 name: <Self as ContractTypeName>::NAME,
+                type_params: &[],
                 fields: &[ContractFieldView {
                     name: "count",
                     ty: ContractTypeView::U32,
@@ -785,7 +1024,7 @@ fn contract_type_spec_helpers_are_derived_from_type_def() {
     assert_eq!(thruput_contract_spec::symbol::<Payload>(), idv("Payload"));
     assert_eq!(
         thruput_contract_spec::type_ref::<Payload>(),
-        ContractTypeView::Named(idv("Payload")),
+        ContractTypeView::named(idv("Payload")),
     );
     assert!(matches!(Payload::TYPE_DEF, ContractTypeDefView::Struct(_)));
     assert_eq!(
@@ -892,7 +1131,7 @@ fn alias_byte_collections_resolve_via_trait_layer() {
 fn interface_fragment_emits_roundtrips() {
     let throws = [ContractExceptionTypeView {
         selector: 0xDEAD,
-        ty: ContractTypeView::Named(idv("DemoError")),
+        ty: ContractTypeView::named(idv("DemoError")),
     }];
     let view = SpecFragmentView::Interface(SpecInterfaceFragmentView {
         interface_name: "Token",

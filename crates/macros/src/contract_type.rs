@@ -1,3 +1,4 @@
+use crate::common::type_params::TypeParams;
 use darling::FromMeta;
 use darling::util::SpannedValue;
 use proc_macro2::TokenStream;
@@ -18,135 +19,219 @@ pub fn expand(args: ContractTypeArgs, item: Item) -> TokenStream {
         return err.into_compile_error();
     }
 
-    match item {
-        Item::Enum(item) => {
-            if !item.generics.params.is_empty() {
-                return syn::Error::new_spanned(
-                    &item.generics,
-                    "#[contract_type] is not supported on generic types",
-                )
-                .into_compile_error();
-            }
-            if let Err(err) = crate::check_enum_discriminants(&item.variants) {
-                return err.into_compile_error();
-            }
-            let ident = &item.ident;
-            let name = expand_contract_type_name(ident, &args);
-            let collect_auth =
-                expand_auth_handles_enum(&item, AuthWalk::Collect);
-            let receive_auth =
-                expand_auth_handles_enum(&item, AuthWalk::Receive);
-            let export_attr = if args.export == Some(true) {
-                quote! { #[contract_type_spec(export)] }
-            } else {
-                quote! {}
-            };
-            let (preimage_mod, mintable_enum) =
-                match generate_preimage_and_mintable_enum(&item) {
-                    Ok(pair) => pair,
-                    Err(err) => return err.into_compile_error(),
-                };
-            quote! {
-                #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR, ::thruput_sdk::ContractTypeSpec)]
-                #[xdrs(crate = "::thruput_sdk::__xdrs")]
-                #[repr(i32)]
-                #export_attr
-                #item
-
-                #preimage_mod
-
-                #name
-
-                #collect_auth
-
-                #receive_auth
-
-                impl ::thruput_sdk::call::OwnedRefArg for #ident {}
-
-                #mintable_enum
-            }
-        }
-        Item::Struct(item) => {
-            if !item.generics.params.is_empty() {
-                return syn::Error::new_spanned(
-                    &item.generics,
-                    "#[contract_type] is not supported on generic types",
-                )
-                .into_compile_error();
-            }
-            let ident = &item.ident;
-            let name = expand_contract_type_name(ident, &args);
-            let collect_auth =
-                expand_auth_handles_struct(&item, AuthWalk::Collect);
-            let receive_auth =
-                expand_auth_handles_struct(&item, AuthWalk::Receive);
-            let (preimage_mod, mintable) =
-                match generate_preimage_and_mintable(&item) {
-                    Ok(pair) => pair,
-                    Err(err) => return err.into_compile_error(),
-                };
-            let export_attr = if args.export == Some(true) {
-                quote! { #[contract_type_spec(export)] }
-            } else {
-                quote! {}
-            };
-
-            let spec_input =
-                derive_input_from_item_struct(&item, &export_attr);
-            let spec_tokens =
-                match crate::derive_contract_type_spec::expand(&spec_input) {
-                    Ok(tokens) => tokens,
-                    Err(err) => return err.into_compile_error(),
-                };
-
-            // Reconstruct the struct from parts to avoid duplicating the
-            // #[contract_type] attribute that syn already consumed.
-            let user_attrs: Vec<_> = item.attrs.iter().collect();
-            let vis = &item.vis;
-            let fields = &item.fields;
-            let semi = item.semi_token.map(|s| quote! { #s });
-
-            let original_struct = match fields {
-                syn::Fields::Named(_) => quote! {
-                    #(#user_attrs)*
-                    #vis struct #ident #fields
-                },
-                syn::Fields::Unnamed(_) => quote! {
-                    #(#user_attrs)*
-                    #vis struct #ident #fields #semi
-                },
-                syn::Fields::Unit => quote! {
-                    #(#user_attrs)*
-                    #vis struct #ident #semi
-                },
-            };
-
-            quote! {
-                #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
-                #[xdrs(crate = "::thruput_sdk::__xdrs")]
-                #original_struct
-
-                #preimage_mod
-
-                #name
-
-                #spec_tokens
-
-                #collect_auth
-
-                #receive_auth
-
-                impl ::thruput_sdk::call::OwnedRefArg for #ident {}
-
-                #mintable
-            }
-        }
-        other => syn::Error::new_spanned(
+    let result = match item {
+        Item::Enum(item) => expand_enum(&args, &item),
+        Item::Struct(item) => expand_struct(&args, &item),
+        other => Err(syn::Error::new_spanned(
             other,
             "#[contract_type] is only supported on enums and structs",
-        )
-        .into_compile_error(),
+        )),
+    };
+    result.unwrap_or_else(syn::Error::into_compile_error)
+}
+
+fn expand_enum(
+    args: &ContractTypeArgs,
+    item: &syn::ItemEnum,
+) -> syn::Result<TokenStream> {
+    crate::check_enum_discriminants(&item.variants)?;
+    let shape = Shape::new(
+        &item.ident,
+        &item.generics,
+        item.variants.iter().flat_map(|variant| &variant.fields),
+    )?;
+    let ident = &item.ident;
+    let name = expand_contract_type_name(ident, &item.generics, args);
+    let collect_auth =
+        expand_auth_handles_enum(item, &shape, AuthWalk::Collect);
+    let receive_auth =
+        expand_auth_handles_enum(item, &shape, AuthWalk::Receive);
+    let export_attr = export_attr(args);
+    let xdr_bound = shape.xdr_bound_attr(|ty| quote! { #ty });
+    let (preimage_mod, mintable_enum) =
+        generate_preimage_and_mintable_enum(item, &shape)?;
+    let owned_ref_arg = shape.owned_ref_arg(ident);
+
+    Ok(quote! {
+        #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR, ::thruput_sdk::ContractTypeSpec)]
+        #[xdrs(crate = "::thruput_sdk::__xdrs")]
+        #xdr_bound
+        #[repr(i32)]
+        #export_attr
+        #item
+
+        #preimage_mod
+
+        #name
+
+        #collect_auth
+
+        #receive_auth
+
+        #owned_ref_arg
+
+        #mintable_enum
+    })
+}
+
+fn expand_struct(
+    args: &ContractTypeArgs,
+    item: &syn::ItemStruct,
+) -> syn::Result<TokenStream> {
+    let shape = Shape::new(&item.ident, &item.generics, &item.fields)?;
+    let ident = &item.ident;
+    let name = expand_contract_type_name(ident, &item.generics, args);
+    let collect_auth =
+        expand_auth_handles_struct(item, &shape, AuthWalk::Collect);
+    let receive_auth =
+        expand_auth_handles_struct(item, &shape, AuthWalk::Receive);
+    let (preimage_mod, mintable) =
+        generate_preimage_and_mintable(item, &shape)?;
+    let export_attr = export_attr(args);
+
+    let spec_input = derive_input_from_item_struct(item, &export_attr);
+    let spec_tokens = crate::derive_contract_type_spec::expand(&spec_input)?;
+    let xdr_bound = shape.xdr_bound_attr(|ty| quote! { #ty });
+    let owned_ref_arg = shape.owned_ref_arg(ident);
+
+    // Reconstruct the struct from parts to avoid duplicating the
+    // #[contract_type] attribute that syn already consumed.
+    let user_attrs: Vec<_> = item.attrs.iter().collect();
+    let vis = &item.vis;
+    let generics = &item.generics;
+    let fields = &item.fields;
+    let semi = item.semi_token.map(|s| quote! { #s });
+
+    let original_struct = match fields {
+        syn::Fields::Named(_) => quote! {
+            #(#user_attrs)*
+            #vis struct #ident #generics #fields
+        },
+        syn::Fields::Unnamed(_) => quote! {
+            #(#user_attrs)*
+            #vis struct #ident #generics #fields #semi
+        },
+        syn::Fields::Unit => quote! {
+            #(#user_attrs)*
+            #vis struct #ident #generics #semi
+        },
+    };
+
+    Ok(quote! {
+        #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
+        #[xdrs(crate = "::thruput_sdk::__xdrs")]
+        #xdr_bound
+        #original_struct
+
+        #preimage_mod
+
+        #name
+
+        #spec_tokens
+
+        #collect_auth
+
+        #receive_auth
+
+        #owned_ref_arg
+
+        #mintable
+    })
+}
+
+fn export_attr(args: &ContractTypeArgs) -> TokenStream {
+    if args.export == Some(true) {
+        quote! { #[contract_type_spec(export)] }
+    } else {
+        quote! {}
     }
+}
+
+/// A contract type's generics and field types: what the impls it gets are
+/// generic over, and which field types those impls bound.
+///
+/// For a type that is not generic, every bound list is empty and every impl
+/// is the plain `impl Trait for Type`.
+struct Shape<'a> {
+    params: TypeParams,
+    generics: &'a syn::Generics,
+    /// Field types that use a type parameter, without repeats.
+    generic_fields: Vec<&'a syn::Type>,
+}
+
+impl<'a> Shape<'a> {
+    fn new(
+        ident: &syn::Ident,
+        generics: &'a syn::Generics,
+        fields: impl IntoIterator<Item = &'a syn::Field>,
+    ) -> syn::Result<Self> {
+        let params = TypeParams::new(ident, generics)?;
+        let generic_fields = params
+            .field_types_using(fields.into_iter().map(|field| &field.ty));
+        Ok(Self {
+            params,
+            generics,
+            generic_fields,
+        })
+    }
+
+    /// `impl<..> #trait_path for #ident<..> where #predicates`, with one
+    /// predicate per generic field type from `predicate`.
+    fn impl_header(
+        &self,
+        trait_path: TokenStream,
+        ident: &syn::Ident,
+        predicate: impl Fn(&syn::Type) -> TokenStream,
+    ) -> TokenStream {
+        let (impl_generics, ty_generics, _) = self.generics.split_for_impl();
+        let predicates: Vec<_> =
+            self.generic_fields.iter().map(|ty| predicate(ty)).collect();
+        let where_clause = where_clause(&predicates);
+        quote! { impl #impl_generics #trait_path for #ident #ty_generics #where_clause }
+    }
+
+    fn owned_ref_arg(&self, ident: &syn::Ident) -> TokenStream {
+        let (impl_generics, ty_generics, _) = self.generics.split_for_impl();
+        quote! { impl #impl_generics ::thruput_sdk::call::OwnedRefArg for #ident #ty_generics {} }
+    }
+
+    /// `#[xdr(bound(..))]` for the encoding derives: each generic field
+    /// type, as `subject(ty)`, must encode and decode. Empty for a type that
+    /// is not generic.
+    fn xdr_bound_attr(
+        &self,
+        subject: impl Fn(&syn::Type) -> TokenStream,
+    ) -> TokenStream {
+        if self.params.is_empty() {
+            return quote! {};
+        }
+        let join = |bound: TokenStream| {
+            self.generic_fields
+                .iter()
+                .map(|ty| {
+                    let subject = subject(ty);
+                    quote! { #subject: #bound }.to_string()
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let write = join(quote! { ::thruput_sdk::WriteXDR });
+        let read = join(quote! { ::thruput_sdk::ReadXDR<'_r> });
+        quote! { #[xdr(bound(write = #write, read = #read))] }
+    }
+}
+
+fn where_clause(predicates: &[TokenStream]) -> TokenStream {
+    if predicates.is_empty() {
+        quote! {}
+    } else {
+        quote! { where #(#predicates),* }
+    }
+}
+
+/// `<ty as MintableType>::Preimage`: a field's type in the preimage mirror.
+fn preimage_of(ty: &syn::Type) -> TokenStream {
+    quote! { <#ty as ::thruput_sdk::mintable::MintableType>::Preimage }
 }
 
 /// Build a synthetic `DeriveInput` from the `ItemStruct` so that
@@ -164,7 +249,7 @@ fn derive_input_from_item_struct(
         attrs,
         vis: item.vis.clone(),
         ident: item.ident.clone(),
-        generics: item.generics.clone(), // empty — original has no generics
+        generics: item.generics.clone(),
         data: syn::Data::Struct(syn::DataStruct {
             struct_token: item.struct_token,
             fields: item.fields.clone(),
@@ -175,11 +260,13 @@ fn derive_input_from_item_struct(
 
 fn expand_contract_type_name(
     ident: &syn::Ident,
+    generics: &syn::Generics,
     args: &ContractTypeArgs,
 ) -> TokenStream {
     crate::contract_type_name_impl(
         &crate::common::contract::sdk_crate_path(),
         ident,
+        generics,
         args.name.as_ref().map(|name| name.as_str()),
         // `#[contract_type]` declares no version of its own; the crate's it is.
         None,
@@ -208,10 +295,26 @@ impl AuthWalk {
         }
     }
 
-    fn impl_block(self, ident: &syn::Ident, body: TokenStream) -> TokenStream {
+    fn trait_path(self) -> TokenStream {
+        match self {
+            AuthWalk::Collect => quote! { ::thruput_sdk::CollectAuthHandles },
+            AuthWalk::Receive => quote! { ::thruput_sdk::ReceiveAuthHandles },
+        }
+    }
+
+    fn impl_block(
+        self,
+        ident: &syn::Ident,
+        shape: &Shape<'_>,
+        body: TokenStream,
+    ) -> TokenStream {
+        let trait_path = self.trait_path();
+        let header = shape.impl_header(trait_path.clone(), ident, |ty| {
+            quote! { #ty: #trait_path }
+        });
         match self {
             AuthWalk::Collect => quote! {
-                impl ::thruput_sdk::CollectAuthHandles for #ident {
+                #header {
                     fn collect_auth_handles(
                         &self,
                         out: &mut ::thruput_sdk::AuthHandleBuf,
@@ -222,7 +325,7 @@ impl AuthWalk {
                 }
             },
             AuthWalk::Receive => quote! {
-                impl ::thruput_sdk::ReceiveAuthHandles for #ident {
+                #header {
                     fn receive_auth_handles(
                         &mut self,
                         handles: &mut impl ::core::iter::Iterator<Item = u32>,
@@ -238,6 +341,7 @@ impl AuthWalk {
 
 fn expand_auth_handles_struct(
     item: &syn::ItemStruct,
+    shape: &Shape<'_>,
     walk: AuthWalk,
 ) -> TokenStream {
     let field_calls: Vec<TokenStream> = match &item.fields {
@@ -261,11 +365,12 @@ fn expand_auth_handles_struct(
         syn::Fields::Unit => vec![],
     };
 
-    walk.impl_block(&item.ident, quote! { #(#field_calls)* })
+    walk.impl_block(&item.ident, shape, quote! { #(#field_calls)* })
 }
 
 fn expand_auth_handles_enum(
     item: &syn::ItemEnum,
+    shape: &Shape<'_>,
     walk: AuthWalk,
 ) -> TokenStream {
     let arms: Vec<TokenStream> = item
@@ -321,15 +426,75 @@ fn expand_auth_handles_enum(
         })
         .collect();
 
-    let ident = &item.ident;
     walk.impl_block(
-        ident,
+        &item.ident,
+        shape,
         quote! {
             match self {
                 #(#arms,)*
             }
         },
     )
+}
+
+/// The `MintableType` and `Mintable` impls for a contract type whose
+/// preimage mirror is `#mod_name::Preimage`, and whose `mint_into_parent`
+/// body is `mint_body`.
+///
+/// A generic type's impls bound each generic field type: as a preimage
+/// field it must be `MintableType`, and to mint it must be `Mintable` with a
+/// preimage that encodes.
+fn mintable_impls(
+    ident: &syn::Ident,
+    shape: &Shape<'_>,
+    mod_name: &syn::Ident,
+    mint_body: TokenStream,
+) -> TokenStream {
+    let (_, ty_generics, _) = shape.generics.split_for_impl();
+    let mintable_type = shape.impl_header(
+        quote! { ::thruput_sdk::mintable::MintableType },
+        ident,
+        |ty| quote! { #ty: ::thruput_sdk::mintable::MintableType },
+    );
+    let mintable = shape.impl_header(
+        quote! { ::thruput_sdk::Mintable },
+        ident,
+        |ty| {
+            let preimage = preimage_of(ty);
+            quote! {
+                #ty: ::thruput_sdk::Mintable,
+                #preimage: ::thruput_sdk::WriteXDR + for<'r> ::thruput_sdk::ReadXDR<'r>
+            }
+        },
+    );
+
+    quote! {
+        #mintable_type {
+            type Preimage = #mod_name::Preimage #ty_generics;
+        }
+
+        #mintable {
+            fn mint_into_parent(
+                preimage: Self::Preimage,
+                children: &mut ::thruput_sdk::mintable::ChildNodeBuf,
+            ) -> Self {
+                #mint_body
+            }
+        }
+    }
+}
+
+/// The preimage mirror's generics and where clause: the type's own
+/// parameters, with each generic field type bound as `MintableType` so its
+/// `Preimage` projection is well formed.
+fn preimage_generics(shape: &Shape<'_>) -> (TokenStream, TokenStream) {
+    let generics = shape.generics;
+    let predicates: Vec<_> = shape
+        .generic_fields
+        .iter()
+        .map(|ty| quote! { #ty: ::thruput_sdk::mintable::MintableType })
+        .collect();
+    (quote! { #generics }, where_clause(&predicates))
 }
 
 /// Generate a `#[doc(hidden)]` companion module containing a `Preimage`
@@ -341,105 +506,48 @@ fn expand_auth_handles_enum(
 /// Returns `(preimage_mod_tokens, mintable_impl_tokens)`.
 fn generate_preimage_and_mintable(
     item: &syn::ItemStruct,
+    shape: &Shape<'_>,
 ) -> syn::Result<(TokenStream, TokenStream)> {
     let ident = &item.ident;
     let vis = &item.vis;
     let mod_name = format_ident!("__preimage_{}", ident);
+    let (generics, where_clause) = preimage_generics(shape);
+    let xdr_bound = shape.xdr_bound_attr(preimage_of);
 
-    match &item.fields {
+    let (preimage_struct, mint_body) = match &item.fields {
         syn::Fields::Named(fields) => {
-            let preimage_fields: Vec<TokenStream> = fields
-                .named
-                .iter()
-                .map(|f| {
-                    let field_vis = &f.vis;
-                    let name = &f.ident;
-                    let ty = &f.ty;
-                    quote! {
-                        #field_vis #name: <#ty as ::thruput_sdk::mintable::MintableType>::Preimage
-                    }
-                })
-                .collect();
-
-            let preimage_mod = quote! {
-                #[doc(hidden)]
-                #[allow(non_snake_case)]
-                #vis mod #mod_name {
-                    use super::*;
-
-                    #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
-                    #[xdrs(crate = "::thruput_sdk::__xdrs")]
-                    pub struct Preimage {
+            let preimage_fields = fields.named.iter().map(|f| {
+                let field_vis = &f.vis;
+                let name = &f.ident;
+                let preimage = preimage_of(&f.ty);
+                quote! { #field_vis #name: #preimage }
+            });
+            let mint_fields = fields.named.iter().map(|f| {
+                let name = &f.ident;
+                let ty = &f.ty;
+                quote! {
+                    #name: <#ty as ::thruput_sdk::Mintable>::mint_into_parent(
+                        preimage.#name, children,
+                    )
+                }
+            });
+            (
+                quote! {
+                    pub struct Preimage #generics #where_clause {
                         #(#preimage_fields,)*
                     }
-                }
-            };
-
-            let mint_fields: Vec<TokenStream> = fields
-                .named
-                .iter()
-                .map(|f| {
-                    let name = &f.ident;
-                    let ty = &f.ty;
-                    quote! {
-                        #name: <#ty as ::thruput_sdk::Mintable>::mint_into_parent(
-                            preimage.#name, children,
-                        )
-                    }
-                })
-                .collect();
-
-            let mintable_impl: TokenStream = quote! {
-                impl ::thruput_sdk::mintable::MintableType for #ident {
-                    type Preimage = #mod_name::Preimage;
-                }
-
-                impl ::thruput_sdk::Mintable for #ident {
-                    fn mint_into_parent(
-                        preimage: Self::Preimage,
-                        children: &mut ::thruput_sdk::mintable::ChildNodeBuf,
-                    ) -> Self {
-                        Self {
-                            #(#mint_fields,)*
-                        }
-                    }
-                }
-            };
-
-            Ok((preimage_mod, mintable_impl))
+                },
+                quote! { Self { #(#mint_fields,)* } },
+            )
         }
         syn::Fields::Unnamed(fields) => {
-            let preimage_fields: Vec<TokenStream> = fields
-                .unnamed
-                .iter()
-                .map(|f| {
-                    let field_vis = &f.vis;
-                    let ty = &f.ty;
-                    quote! {
-                        #field_vis <#ty as ::thruput_sdk::mintable::MintableType>::Preimage
-                    }
-                })
-                .collect();
-
-            let preimage_mod = quote! {
-                #[doc(hidden)]
-                #[allow(non_snake_case)]
-                #vis mod #mod_name {
-                    use super::*;
-
-                    #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
-                    #[xdrs(crate = "::thruput_sdk::__xdrs")]
-                    pub struct Preimage(
-                        #(#preimage_fields,)*
-                    );
-                }
-            };
-
-            let mint_fields: Vec<TokenStream> = fields
-                .unnamed
-                .iter()
-                .enumerate()
-                .map(|(i, f)| {
+            let preimage_fields = fields.unnamed.iter().map(|f| {
+                let field_vis = &f.vis;
+                let preimage = preimage_of(&f.ty);
+                quote! { #field_vis #preimage }
+            });
+            let mint_fields =
+                fields.unnamed.iter().enumerate().map(|(i, f)| {
                     let idx = syn::Index::from(i);
                     let ty = &f.ty;
                     quote! {
@@ -447,57 +555,44 @@ fn generate_preimage_and_mintable(
                             preimage.#idx, children,
                         )
                     }
-                })
-                .collect();
-
-            let mintable_impl = quote! {
-                impl ::thruput_sdk::mintable::MintableType for #ident {
-                    type Preimage = #mod_name::Preimage;
-                }
-
-                impl ::thruput_sdk::Mintable for #ident {
-                    fn mint_into_parent(
-                        preimage: Self::Preimage,
-                        children: &mut ::thruput_sdk::mintable::ChildNodeBuf,
-                    ) -> Self {
-                        Self(
-                            #(#mint_fields,)*
-                        )
-                    }
-                }
-            };
-
-            Ok((preimage_mod, mintable_impl))
+                });
+            (
+                quote! {
+                    pub struct Preimage #generics (
+                        #(#preimage_fields,)*
+                    ) #where_clause;
+                },
+                quote! { Self( #(#mint_fields,)* ) },
+            )
         }
-        syn::Fields::Unit => {
-            let preimage_mod = quote! {
-                #[doc(hidden)]
-                #[allow(non_snake_case)]
-                #vis mod #mod_name {
-                    #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
-                    #[xdrs(crate = "::thruput_sdk::__xdrs")]
-                    pub struct Preimage;
-                }
-            };
+        syn::Fields::Unit => (
+            quote! { pub struct Preimage; },
+            quote! {
+                let _ = (preimage, children);
+                Self
+            },
+        ),
+    };
 
-            let mintable_impl = quote! {
-                impl ::thruput_sdk::mintable::MintableType for #ident {
-                    type Preimage = #mod_name::Preimage;
-                }
+    let use_super = match &item.fields {
+        syn::Fields::Unit => quote! {},
+        _ => quote! { use super::*; },
+    };
+    let preimage_mod = quote! {
+        #[doc(hidden)]
+        #[allow(non_snake_case)]
+        #vis mod #mod_name {
+            #use_super
 
-                impl ::thruput_sdk::Mintable for #ident {
-                    fn mint_into_parent(
-                        _preimage: Self::Preimage,
-                        _children: &mut ::thruput_sdk::mintable::ChildNodeBuf,
-                    ) -> Self {
-                        Self
-                    }
-                }
-            };
-
-            Ok((preimage_mod, mintable_impl))
+            #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
+            #[xdrs(crate = "::thruput_sdk::__xdrs")]
+            #xdr_bound
+            #preimage_struct
         }
-    }
+    };
+
+    let mintable_impl = mintable_impls(ident, shape, &mod_name, mint_body);
+    Ok((preimage_mod, mintable_impl))
 }
 
 /// Enum counterpart of [`generate_preimage_and_mintable`]: a mirrored
@@ -508,10 +603,13 @@ fn generate_preimage_and_mintable(
 /// child auth-token nodes exactly like struct fields do.
 fn generate_preimage_and_mintable_enum(
     item: &syn::ItemEnum,
+    shape: &Shape<'_>,
 ) -> syn::Result<(TokenStream, TokenStream)> {
     let ident = &item.ident;
     let vis = &item.vis;
     let mod_name = format_ident!("__preimage_{}", ident);
+    let (generics, where_clause) = preimage_generics(shape);
+    let xdr_bound = shape.xdr_bound_attr(preimage_of);
 
     let mut preimage_variants: Vec<TokenStream> = Vec::new();
     let mut mint_arms: Vec<TokenStream> = Vec::new();
@@ -527,17 +625,11 @@ fn generate_preimage_and_mintable_enum(
 
         match &variant.fields {
             syn::Fields::Named(fields) => {
-                let pre_fields: Vec<TokenStream> = fields
-                    .named
-                    .iter()
-                    .map(|f| {
-                        let name = &f.ident;
-                        let ty = &f.ty;
-                        quote! {
-                            #name: <#ty as ::thruput_sdk::mintable::MintableType>::Preimage
-                        }
-                    })
-                    .collect();
+                let pre_fields = fields.named.iter().map(|f| {
+                    let name = &f.ident;
+                    let preimage = preimage_of(&f.ty);
+                    quote! { #name: #preimage }
+                });
                 preimage_variants.push(quote! {
                     #vident { #(#pre_fields),* } = #disc
                 });
@@ -552,45 +644,28 @@ fn generate_preimage_and_mintable_enum(
                         )
                     })
                     .collect();
-                let pattern_fields: Vec<TokenStream> = fields
-                    .named
-                    .iter()
-                    .zip(&bindings)
-                    .map(|(f, b)| {
+                let pattern_fields =
+                    fields.named.iter().zip(&bindings).map(|(f, b)| {
                         let name = &f.ident;
                         quote! { #name: #b }
-                    })
-                    .collect();
-                let mints: Vec<TokenStream> = fields
-                    .named
-                    .iter()
-                    .zip(&bindings)
-                    .map(|(f, b)| {
-                        let name = &f.ident;
-                        let ty = &f.ty;
-                        quote! {
-                            #name: <#ty as ::thruput_sdk::Mintable>::mint_into_parent(
-                                #b, children,
-                            )
-                        }
-                    })
-                    .collect();
+                    });
+                let mints = fields.named.iter().zip(&bindings).map(|(f, b)| {
+                    let name = &f.ident;
+                    let ty = &f.ty;
+                    quote! {
+                        #name: <#ty as ::thruput_sdk::Mintable>::mint_into_parent(
+                            #b, children,
+                        )
+                    }
+                });
                 mint_arms.push(quote! {
                     #mod_name::Preimage::#vident { #(#pattern_fields),* } =>
                         Self::#vident { #(#mints),* }
                 });
             }
             syn::Fields::Unnamed(fields) => {
-                let pre_fields: Vec<TokenStream> = fields
-                    .unnamed
-                    .iter()
-                    .map(|f| {
-                        let ty = &f.ty;
-                        quote! {
-                            <#ty as ::thruput_sdk::mintable::MintableType>::Preimage
-                        }
-                    })
-                    .collect();
+                let pre_fields =
+                    fields.unnamed.iter().map(|f| preimage_of(&f.ty));
                 preimage_variants.push(quote! {
                     #vident(#(#pre_fields),*) = #disc
                 });
@@ -598,19 +673,15 @@ fn generate_preimage_and_mintable_enum(
                 let bindings: Vec<syn::Ident> = (0..fields.unnamed.len())
                     .map(|i| format_ident!("f{}", i))
                     .collect();
-                let mints: Vec<TokenStream> = fields
-                    .unnamed
-                    .iter()
-                    .zip(&bindings)
-                    .map(|(f, b)| {
+                let mints =
+                    fields.unnamed.iter().zip(&bindings).map(|(f, b)| {
                         let ty = &f.ty;
                         quote! {
                             <#ty as ::thruput_sdk::Mintable>::mint_into_parent(
                                 #b, children,
                             )
                         }
-                    })
-                    .collect();
+                    });
                 mint_arms.push(quote! {
                     #mod_name::Preimage::#vident(#(#bindings),*) =>
                         Self::#vident(#(#mints),*)
@@ -633,29 +704,19 @@ fn generate_preimage_and_mintable_enum(
 
             #[derive(::thruput_sdk::ReadXDR, ::thruput_sdk::WriteXDR)]
             #[xdrs(crate = "::thruput_sdk::__xdrs")]
+            #xdr_bound
             #[repr(i32)]
-            pub enum Preimage {
+            pub enum Preimage #generics #where_clause {
                 #(#preimage_variants,)*
             }
         }
     };
 
-    let mintable_impl = quote! {
-        impl ::thruput_sdk::mintable::MintableType for #ident {
-            type Preimage = #mod_name::Preimage;
-        }
-
-        impl ::thruput_sdk::Mintable for #ident {
-            fn mint_into_parent(
-                preimage: Self::Preimage,
-                children: &mut ::thruput_sdk::mintable::ChildNodeBuf,
-            ) -> Self {
-                match preimage {
-                    #(#mint_arms,)*
-                }
-            }
+    let mint_body = quote! {
+        match preimage {
+            #(#mint_arms,)*
         }
     };
-
+    let mintable_impl = mintable_impls(ident, shape, &mod_name, mint_body);
     Ok((preimage_mod, mintable_impl))
 }

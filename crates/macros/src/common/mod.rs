@@ -7,4 +7,5 @@ pub mod spec_id;
 pub mod spec_reg;
 pub mod strip;
 pub mod test_reg;
+pub mod type_params;
 pub mod util;
