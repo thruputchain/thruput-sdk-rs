@@ -74,8 +74,31 @@ impl<T> Signed<T> {
     }
 }
 
+/// A type a token's payload can have: a mintable type, or one of several
+/// ([`AnyOf`]). [`Signed::assume`] names one.
+pub trait TokenPayload {}
+
+impl<T: MintableType> TokenPayload for T {}
+
+impl<M> TokenPayload for AnyOf<M> {}
+
 impl Signed<Opaque> {
-    pub fn assume<T: MintableType>(self) -> Signed<T> {
+    /// This token as one with payload type `T`, with the same handle. Which
+    /// type a token holds is for the caller to know; the consuming contract
+    /// checks the payload.
+    pub fn assume<T: TokenPayload>(self) -> Signed<T> {
+        Signed {
+            handle: self.handle,
+            _phantom: PhantomData,
+        }
+    }
+}
+
+impl<T> Signed<T> {
+    /// This token with its payload type erased, with the same handle: what a
+    /// client that knows no implementation takes, such as a `#[contract]`
+    /// trait's client where the trait names an associated type.
+    pub fn into_opaque(self) -> Signed<Opaque> {
         Signed {
             handle: self.handle,
             _phantom: PhantomData,
@@ -740,6 +763,15 @@ mod tests {
         assert_eq!(any.handle(), 7);
         let narrowed: Signed<u64> = any.narrow();
         assert_eq!(narrowed.handle(), 7);
+    }
+
+    /// A relay hands a typed token to a client that knows no implementation,
+    /// and takes the result back as the type the callee's spec declares.
+    #[test]
+    fn a_relay_keeps_the_handle_through_opaque() {
+        let token: Signed<u64> = Signed::from_handle(9);
+        let declared: Signed<AnyOf<(u32, u64)>> = token.into_opaque().assume();
+        assert_eq!(declared.handle(), 9);
     }
 
     #[test]
