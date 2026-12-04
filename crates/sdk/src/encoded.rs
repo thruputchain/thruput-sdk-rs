@@ -14,6 +14,10 @@ use core::marker::PhantomData;
 /// The bytes hold exactly one value of type `T` and nothing after it.
 /// [`decode`](Self::decode) rejects anything else.
 ///
+/// `T` holds no auth token: a token's handle travels beside the call, not in
+/// its encoding, so a decoded token would have none. The contract build
+/// rejects a signature with a token inside `Encoded`.
+///
 /// ```ignore
 /// let body: Encoded<WalletRequest> = Encoded::new(&request)?;
 /// let request: WalletRequest = body.decode()?;
