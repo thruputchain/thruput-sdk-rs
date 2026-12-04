@@ -369,17 +369,17 @@ impl Inspector {
 
     /// Deploys a copy of itself.
     pub fn copy(nonce: &DeployNonce) -> Address<InspectorClient> {
-        CodeHash::<InspectorClient>::current().deploy(nonce)
+        ContractHash::<InspectorClient>::current().deploy(nonce)
     }
 }
 
 const INSPECTOR: ContractAddress = ContractAddress::new([0x45; 32]);
 
 #[test]
-fn deployed_address_reports_its_code_hash() {
+fn deployed_address_reports_its_contract_hash() {
     run(|code| {
         let drop = code.deploy(&SALT);
-        assert_eq!(drop.code_hash(), Some(code));
+        assert_eq!(drop.contract_hash(), Some(code));
         assert_eq!(
             get_contract_hash_at(drop.address()),
             Some(code.into_hash())
@@ -387,30 +387,30 @@ fn deployed_address_reports_its_code_hash() {
 
         // The typed hash keeps the address's client type.
         let both: Address<(DropClient, MetadataClient)> = drop.cast();
-        assert_eq!(both.code_hash(), Some(code.cast()));
+        assert_eq!(both.contract_hash(), Some(code.cast()));
 
         // Another code deploys to an address reporting the other hash.
         let factory: Address<FactoryClient> = Address::new(FACTORY);
-        let factory_code = factory.code_hash().unwrap();
+        let factory_code = factory.contract_hash().unwrap();
         assert_ne!(factory_code.into_hash(), code.into_hash());
     });
 }
 
 #[test]
-fn undeployed_address_has_no_code_hash() {
+fn undeployed_address_has_no_contract_hash() {
     run(|code| {
         let predicted = code.deploy_address(&SALT);
-        assert_eq!(predicted.code_hash(), None);
+        assert_eq!(predicted.contract_hash(), None);
         assert_eq!(get_contract_hash_at(predicted.address()), None);
 
         // Deploying it earlier in the same transaction makes it count.
         code.deploy(&SALT);
-        assert_eq!(predicted.code_hash(), Some(code));
+        assert_eq!(predicted.contract_hash(), Some(code));
     });
 }
 
 #[test]
-fn contract_reports_its_own_code_hash() {
+fn contract_reports_its_own_contract_hash() {
     let env = TestEnvironment::no_cost();
     let inspector = env.register_mock(Inspector::__mock);
     inspector.deploy_contract_to(&INSPECTOR);
@@ -423,13 +423,14 @@ fn contract_reports_its_own_code_hash() {
             assert_eq!(inspector.code_at(&INSPECTOR), Some(inspector_code));
             assert_eq!(inspector.code_at(&FACTORY), None);
 
-            let drop = CodeHash::<DropClient>::new(drop_code).deploy(&SALT);
+            let drop =
+                ContractHash::<DropClient>::new(drop_code).deploy(&SALT);
             assert_eq!(inspector.code_at(drop.address()), Some(drop_code));
 
             let copy = inspector.copy(&SALT);
             assert_ne!(copy.into_address(), INSPECTOR);
             assert_eq!(
-                copy.code_hash().map(CodeHash::into_hash),
+                copy.contract_hash().map(ContractHash::into_hash),
                 Some(inspector_code)
             );
             assert_eq!(copy.client().own_code(), inspector_code);

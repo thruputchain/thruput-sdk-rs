@@ -54,7 +54,7 @@ pub fn get_deploy_address_for_other(
 
 /// The contract hash of the current contract: `SHA256(XDR(Contract))`, the
 /// hash [`deploy_contract`] takes and the one recorded for its address.
-/// Untyped form of [`CodeHash::current`].
+/// Untyped form of [`ContractHash::current`].
 ///
 /// Throws a `LibraryExn::Syscall` if nothing is deployed at the current
 /// address, which happens only where the default wallet or a native test's
@@ -70,7 +70,7 @@ pub fn get_contract_hash() -> SHA256Hash {
 
 /// The contract hash of the contract deployed at `address`, or `None` if
 /// nothing is deployed there. Untyped form of
-/// [`Address::code_hash`](crate::Address::code_hash).
+/// [`Address::contract_hash`](crate::Address::contract_hash).
 ///
 /// It reads the chain as a storage read does: a deployment earlier in this
 /// transaction counts, unless its frame reverted, and one by another

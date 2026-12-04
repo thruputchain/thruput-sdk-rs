@@ -438,24 +438,24 @@ a code hash, or either for another hash, is a compile error. As with an
 address, the types record an expectation and do not check it. Decoding
 accepts any hash, and deployment does not inspect the code.
 
-[`Address::code_hash`] reads back the code hash of what is deployed at an
+[`Address::contract_hash`] reads back the code hash of what is deployed at an
 address, or `None` if nothing is. Comparing it with a trusted code hash checks
 what an address runs, which its type does not:
 
 ```rust,ignore
-if pool.code_hash() != Some(config.pool_code) {
+if pool.contract_hash() != Some(config.pool_code) {
     throw(UntrustedPool);
 }
 ```
 
-[`CodeHash::current`] is the code hash of the current contract, so
-`CodeHash::<SelfClient>::current().deploy(&nonce)` deploys a copy of it.
+[`ContractHash::current`] is the code hash of the current contract, so
+`ContractHash::<SelfClient>::current().deploy(&nonce)` deploys a copy of it.
 
 [`deploy_contract`], [`get_deploy_address`] and
 [`get_deploy_address_for_other`] are the untyped forms. They take two
 `&SHA256Hash` in a row and return a [`ContractAddress`].
 [`get_contract_hash`] and [`get_contract_hash_at`] are the untyped forms of
-[`CodeHash::current`] and [`Address::code_hash`].
+[`ContractHash::current`] and [`Address::contract_hash`].
 
 In a native test, [`ContractHash::of_mock`] gives the typed code hash of a
 registered mock contract.
