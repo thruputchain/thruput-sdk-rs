@@ -164,7 +164,8 @@ pub fn generate() -> Value {
 
     json!({
         // 2: the nonce/expiry pair became a Uniquifier, encoded expiry-first.
-        "version": 2,
+        // 3: the signed message binds the type reference, `type_ref_cxs_hex`.
+        "version": 3,
         "category": "signed_op",
         "domain_separator_cxs_hex": hex(SIGNED_OP.as_bytes()),
         "vectors": vectors,
