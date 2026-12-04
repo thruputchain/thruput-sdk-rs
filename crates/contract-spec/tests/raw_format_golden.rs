@@ -34,10 +34,11 @@
 //! encoding transitively — most likely a type in `thruput-spec`.
 
 use thruput_contract_spec::{
-    ContractEventDef, ContractField, ContractSpecId, ContractSpecMethod,
-    ContractSpecString, ContractStructDef, ContractType, ContractTypeDef,
-    RAW_SPEC_FORMAT, SpecFragment, SpecInterfaceAnchor, SpecInterfaceFragment,
-    SpecMethodFragment,
+    ContractEventDef, ContractField, ContractNamedType, ContractSpecId,
+    ContractSpecMethod, ContractSpecString, ContractStructDef, ContractType,
+    ContractTypeDef, ContractUnionCase, ContractUnionCaseType,
+    ContractUnionDef, RAW_SPEC_FORMAT, SpecFragment, SpecInterfaceAnchor,
+    SpecInterfaceFragment, SpecMethodFragment,
 };
 use xdrs::txs::encode;
 
@@ -82,11 +83,104 @@ fn struct_def(name: &str) -> ContractTypeDef {
     ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: spec_id(name),
+            type_params: vec![].try_into().expect("no type params"),
             fields: vec![field("a", ContractType::U32)]
                 .try_into()
                 .expect("field list fits"),
         },
     }
+}
+
+fn named(declared: &str, args: Vec<ContractType>) -> ContractType {
+    ContractType::Named {
+        named: ContractNamedType {
+            name: spec_id(declared),
+            args: args.try_into().expect("type args fit"),
+        },
+    }
+}
+
+fn type_param(name: &str) -> ContractType {
+    ContractType::TypeParam {
+        type_param: spec_string(name),
+    }
+}
+
+/// `Boxed<T> { value: T, raw: Encoded<Opaque> }`: a generic struct, so the
+/// golden pins `type_params`, `TypeParam`, `Encoded` and `Opaque`.
+fn generic_struct_def() -> ContractTypeDef {
+    ContractTypeDef::TypeDefStruct {
+        struct_def: ContractStructDef {
+            name: spec_id("Boxed"),
+            type_params: vec![spec_string("T")]
+                .try_into()
+                .expect("type params fit"),
+            fields: vec![
+                field("value", type_param("T")),
+                field(
+                    "raw",
+                    ContractType::Encoded {
+                        encoded_inner: Box::new(ContractType::Opaque),
+                    },
+                ),
+            ]
+            .try_into()
+            .expect("field list fits"),
+        },
+    }
+}
+
+/// `Either<L, R> { Left(L), Right(R) }`: a generic union.
+fn generic_union_def() -> ContractTypeDef {
+    let case = |name: &str, discriminant, ty| ContractUnionCase {
+        name: spec_string(name),
+        discriminant,
+        case_type: ContractUnionCaseType::UnionCaseTuple {
+            tuple: vec![ty].try_into().expect("tuple fits"),
+        },
+    };
+    ContractTypeDef::TypeDefUnion {
+        union_def: ContractUnionDef {
+            name: spec_id("Either"),
+            type_params: vec![spec_string("L"), spec_string("R")]
+                .try_into()
+                .expect("type params fit"),
+            cases: vec![
+                case("Left", 0, type_param("L")),
+                case("Right", 1, type_param("R")),
+            ]
+            .try_into()
+            .expect("case list fits"),
+        },
+    }
+}
+
+/// Method arguments that reach every type kind the generic-types change
+/// added or re-encoded: a `Named` with args, a token with one payload type,
+/// with `AnyOf` and with `Opaque`, and `Encoded` of a named type.
+fn generic_method_args() -> Vec<ContractField> {
+    let token = |payload| ContractType::SignedToken {
+        signed_token_payload: Box::new(payload),
+    };
+    vec![
+        field("boxed", named("Boxed", vec![ContractType::U32])),
+        field("auth", token(named("Plain", vec![]))),
+        field(
+            "either_auth",
+            token(ContractType::AnyOf {
+                any_of: vec![named("Plain", vec![]), ContractType::U64]
+                    .try_into()
+                    .expect("members fit"),
+            }),
+        ),
+        field("erased_auth", token(ContractType::Opaque)),
+        field(
+            "packed",
+            ContractType::Encoded {
+                encoded_inner: Box::new(named("Plain", vec![])),
+            },
+        ),
+    ]
 }
 
 fn event_def(name: &str) -> ContractEventDef {
@@ -102,11 +196,14 @@ fn event_def(name: &str) -> ContractEventDef {
     }
 }
 
-/// One value of every `SpecFragment` variant.
+/// One value of every `SpecFragment` variant, then a generic struct, a
+/// generic union and a method whose types reach every `ContractType` kind
+/// that carries data of its own beyond a primitive.
 ///
 /// Every variant is present deliberately: a golden that skipped one would let
 /// that variant's encoding change without failing here, which is the whole
-/// failure this test exists to prevent.
+/// failure this test exists to prevent. The extra fragments sit at the end so
+/// that a change to them reads as a change to the tail of the golden.
 fn sample_fragments() -> Vec<SpecFragment> {
     vec![
         SpecFragment::SpecInterface {
@@ -152,6 +249,28 @@ fn sample_fragments() -> Vec<SpecFragment> {
                 interface_name: spec_string("Iface"),
                 interface_version: spec_string("1.2.3"),
                 declared_by: golden_declarer(),
+            },
+        },
+        SpecFragment::SpecTypeDef {
+            type_def: generic_struct_def(),
+        },
+        SpecFragment::SpecTypeDef {
+            type_def: generic_union_def(),
+        },
+        SpecFragment::SpecMethod {
+            method_fragment: SpecMethodFragment {
+                interface_name: spec_string("Iface"),
+                interface_version: spec_string("1.2.3"),
+                declared_by: golden_declarer(),
+                method: ContractSpecMethod {
+                    effect: None,
+                    name: spec_string("generic_thing"),
+                    args: generic_method_args().try_into().expect("args fit"),
+                    return_type: named(
+                        "Either",
+                        vec![ContractType::U32, named("Plain", vec![])],
+                    ),
+                },
             },
         },
     ]

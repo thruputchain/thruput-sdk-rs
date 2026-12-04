@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 pub mod describe;
+mod generics;
 pub mod raw;
 
 pub use raw::{
@@ -19,10 +20,10 @@ pub use raw::{
 };
 pub use thruput_contract_spec::{
     ContractEnumDef, ContractEnumVariant, ContractEventDef,
-    ContractExceptionType, ContractField, ContractSpec, ContractSpecId,
-    ContractSpecInterface, ContractSpecMethod, ContractSpecString,
-    ContractStructDef, ContractType, ContractTypeDef, ContractUnionCase,
-    ContractUnionCaseType, ContractUnionDef, SpecFragment,
+    ContractExceptionType, ContractField, ContractNamedType, ContractSpec,
+    ContractSpecId, ContractSpecInterface, ContractSpecMethod,
+    ContractSpecString, ContractStructDef, ContractType, ContractTypeDef,
+    ContractUnionCase, ContractUnionCaseType, ContractUnionDef, SpecFragment,
     SpecInterfaceFragment, SpecMethodFragment,
 };
 
@@ -111,6 +112,9 @@ pub enum SpecToolError {
     ConflictingInterfaceDeclarers(String),
     /// An interface's `emits` references an event with no definition fragment.
     MissingEventDef(String),
+    /// A type breaks the rules `contract_spec.x` sets for generic types and
+    /// for the `Encoded`, `Opaque`, `AnyOf` and `TypeParam` kinds.
+    InvalidType(String),
     /// The spec contains a variant this tool version does not understand
     /// (e.g. it was produced by a newer toolchain). Rejecting it loudly
     /// beats silently dropping or mangling parts of the spec.
@@ -191,6 +195,7 @@ impl core::fmt::Display for SpecToolError {
             Self::MissingEventDef(msg) => {
                 write!(f, "missing event definition for {msg}")
             }
+            Self::InvalidType(msg) => write!(f, "invalid type: {msg}"),
             Self::UnsupportedVariant(msg) => {
                 write!(f, "unsupported spec variant: {msg}")
             }
@@ -695,6 +700,7 @@ fn canonicalize_spec_inner(
     )?;
 
     reject_auth_tokens_in_throws(&interfaces, &type_defs)?;
+    generics::check_types(&interfaces, &type_defs, &events)?;
 
     // Nothing anchored, nothing exported: the artifact has no spec. Report
     // NoSpecFragments so the caller can distinguish "raw contract whose
@@ -908,13 +914,25 @@ fn type_reaches_auth_token(
         ContractType::Tuple { tuple } => tuple
             .iter()
             .any(|inner| type_reaches_auth_token(inner, defs, visited)),
+        ContractType::Encoded { encoded_inner } => {
+            type_reaches_auth_token(encoded_inner, defs, visited)
+        }
+        // A type argument that reaches a token counts wherever the
+        // definition uses it.
         ContractType::Named { named } => {
-            if !visited.insert(named.clone()) {
+            if named
+                .args
+                .iter()
+                .any(|arg| type_reaches_auth_token(arg, defs, visited))
+            {
+                return true;
+            }
+            if !visited.insert(named.name.clone()) {
                 return false;
             }
             // A dangling name cannot be walked. `resolve_reachable_type_defs`
             // has already run, so it would have reported the missing def.
-            defs.get(named).is_some_and(|def| {
+            defs.get(&named.name).is_some_and(|def| {
                 type_def_reaches_auth_token(def, defs, visited)
             })
         }
@@ -961,14 +979,23 @@ fn validate_type(ty: &ContractType) -> Result<(), SpecToolError> {
             tuple.iter().try_for_each(validate_type)
         }
         ContractType::SignedToken {
-            signed_token_preimage,
-        } => match &signed_token_preimage.preimage_type {
-            Some(preimage_type) => validate_type(preimage_type),
-            // An erased (opaque) preimage.
-            None => Ok(()),
-        },
-        ContractType::Named { named } => spec_id_str(named),
-        ContractType::Void
+            signed_token_payload,
+        } => validate_type(signed_token_payload),
+        ContractType::Encoded { encoded_inner } => {
+            validate_type(encoded_inner)
+        }
+        ContractType::AnyOf { any_of } => {
+            any_of.iter().try_for_each(validate_type)
+        }
+        ContractType::TypeParam { type_param } => {
+            spec_str(type_param).map(|_| ())
+        }
+        ContractType::Named { named } => {
+            spec_id_str(&named.name)?;
+            named.args.iter().try_for_each(validate_type)
+        }
+        ContractType::Opaque
+        | ContractType::Void
         | ContractType::Bool
         | ContractType::U8
         | ContractType::U32
@@ -990,15 +1017,27 @@ fn validate_type(ty: &ContractType) -> Result<(), SpecToolError> {
 
 fn validate_type_def(type_def: &ContractTypeDef) -> Result<(), SpecToolError> {
     match type_def {
-        ContractTypeDef::TypeDefStruct { struct_def } => struct_def
-            .fields
-            .iter()
-            .try_for_each(|field| validate_type(&field.ty)),
+        ContractTypeDef::TypeDefStruct { struct_def } => {
+            struct_def
+                .type_params
+                .iter()
+                .try_for_each(|p| spec_str(p).map(|_| ()))?;
+            struct_def
+                .fields
+                .iter()
+                .try_for_each(|field| validate_type(&field.ty))
+        }
         ContractTypeDef::TypeDefEnum { .. } => Ok(()),
-        ContractTypeDef::TypeDefUnion { union_def } => union_def
-            .cases
-            .iter()
-            .try_for_each(|case| validate_union_case_type(&case.case_type)),
+        ContractTypeDef::TypeDefUnion { union_def } => {
+            union_def
+                .type_params
+                .iter()
+                .try_for_each(|p| spec_str(p).map(|_| ()))?;
+            union_def
+                .cases
+                .iter()
+                .try_for_each(|case| validate_union_case_type(&case.case_type))
+        }
         _ => Err(SpecToolError::UnsupportedVariant(
             "unknown ContractTypeDef variant".to_string(),
         )),
@@ -1115,7 +1154,10 @@ fn resolve_reachable_type_defs(
     for symbol in exported_roots {
         collect_named_types(
             &ContractType::Named {
-                named: symbol.clone(),
+                named: ContractNamedType {
+                    name: symbol.clone(),
+                    args: Default::default(),
+                },
             },
             defs,
             &mut resolved,
@@ -1184,13 +1226,29 @@ fn collect_named_types(
             }
         }
         ContractType::SignedToken {
-            signed_token_preimage,
+            signed_token_payload,
         } => {
-            if let Some(preimage_type) = &signed_token_preimage.preimage_type {
-                collect_named_types(preimage_type, defs, resolved, pending)?;
+            collect_named_types(
+                signed_token_payload,
+                defs,
+                resolved,
+                pending,
+            )?;
+        }
+        ContractType::Encoded { encoded_inner } => {
+            collect_named_types(encoded_inner, defs, resolved, pending)?;
+        }
+        ContractType::AnyOf { any_of } => {
+            for member in any_of.iter() {
+                collect_named_types(member, defs, resolved, pending)?;
             }
         }
+        // A generic type's arguments are reached as its own fields are.
         ContractType::Named { named } => {
+            for arg in named.args.iter() {
+                collect_named_types(arg, defs, resolved, pending)?;
+            }
+            let named = &named.name;
             spec_id_str(named)?;
             let Some(candidates) = defs.get(named) else {
                 return Err(SpecToolError::MissingTypeDef(named.to_string()));
@@ -1205,7 +1263,9 @@ fn collect_named_types(
                 pending.push(named.clone());
             }
         }
-        ContractType::Void
+        ContractType::Opaque
+        | ContractType::TypeParam { .. }
+        | ContractType::Void
         | ContractType::Bool
         | ContractType::U8
         | ContractType::U32
@@ -1352,24 +1412,34 @@ pub fn type_to_json(ty: &ContractType) -> serde_json::Value {
         ContractType::Tuple { tuple } => {
             json!({"kind": "tuple", "items": tuple.iter().map(type_to_json).collect::<Vec<_>>()})
         }
-        ContractType::Named { named } => {
-            json!({"kind": "named", "name": spec_id_json(named)})
+        ContractType::Named { named } if named.args.is_empty() => {
+            json!({"kind": "named", "name": spec_id_json(&named.name)})
         }
+        ContractType::Named { named } => json!({
+            "kind": "named",
+            "name": spec_id_json(&named.name),
+            "args": named.args.iter().map(type_to_json).collect::<Vec<_>>(),
+        }),
         ContractType::Array { array } => {
             let element = &array.element;
             json!({"kind": "array", "len": array.len, "element": type_to_json(element)})
         }
         ContractType::SignedToken {
-            signed_token_preimage,
-        } => {
-            // `preimage` is `null` for an erased (opaque) payload.
-            json!({
-                "kind": "signed_token",
-                "preimage": signed_token_preimage
-                    .preimage_type
-                    .as_deref()
-                    .map(type_to_json),
-            })
+            signed_token_payload,
+        } => json!({
+            "kind": "signed_token",
+            "payload": type_to_json(signed_token_payload),
+        }),
+        ContractType::Encoded { encoded_inner } => {
+            json!({"kind": "encoded", "inner": type_to_json(encoded_inner)})
+        }
+        ContractType::Opaque => json!({"kind": "opaque"}),
+        ContractType::AnyOf { any_of } => json!({
+            "kind": "any_of",
+            "members": any_of.iter().map(type_to_json).collect::<Vec<_>>(),
+        }),
+        ContractType::TypeParam { type_param } => {
+            json!({"kind": "type_param", "name": spec_str_lossy(type_param)})
         }
         // Unreachable for canonicalized input (see `validate_type`); loud
         // backstop for direct callers of this pub fn.
@@ -1380,29 +1450,50 @@ pub fn type_to_json(ty: &ContractType) -> serde_json::Value {
 pub fn type_def_to_json(type_def: &ContractTypeDef) -> serde_json::Value {
     use serde_json::json;
     match type_def {
-        ContractTypeDef::TypeDefStruct { struct_def } => json!({
-            "kind": "struct",
-            "name": spec_id_json(&struct_def.name),
-            "fields": struct_def.fields.iter().map(field_to_json).collect::<Vec<_>>(),
-        }),
+        ContractTypeDef::TypeDefStruct { struct_def } => with_type_params(
+            json!({
+                "kind": "struct",
+                "name": spec_id_json(&struct_def.name),
+                "fields": struct_def.fields.iter().map(field_to_json).collect::<Vec<_>>(),
+            }),
+            &struct_def.type_params,
+        ),
         ContractTypeDef::TypeDefEnum { enum_def } => json!({
             "kind": "enum",
             "name": spec_id_json(&enum_def.name),
             "variants": enum_def.variants.iter().map(|v| json!({"name": spec_str_lossy(&v.name), "value": v.value})).collect::<Vec<_>>(),
         }),
-        ContractTypeDef::TypeDefUnion { union_def } => json!({
-            "kind": "union",
-            "name": spec_id_json(&union_def.name),
-            "cases": union_def.cases.iter().map(|c| json!({
-                "name": spec_str_lossy(&c.name),
-                "discriminant": c.discriminant,
-                "case_type": union_case_type_to_json(&c.case_type),
-            })).collect::<Vec<_>>(),
-        }),
+        ContractTypeDef::TypeDefUnion { union_def } => with_type_params(
+            json!({
+                "kind": "union",
+                "name": spec_id_json(&union_def.name),
+                "cases": union_def.cases.iter().map(|c| json!({
+                    "name": spec_str_lossy(&c.name),
+                    "discriminant": c.discriminant,
+                    "case_type": union_case_type_to_json(&c.case_type),
+                })).collect::<Vec<_>>(),
+            }),
+            &union_def.type_params,
+        ),
         // Unreachable for canonicalized input (see `validate_type_def`);
         // loud backstop for direct callers of this pub fn.
         _ => panic!("unknown ContractTypeDef variant"),
     }
+}
+
+/// `def` with its `type_params`, for a generic definition.
+fn with_type_params(
+    mut def: serde_json::Value,
+    type_params: &[ContractSpecString],
+) -> serde_json::Value {
+    if !type_params.is_empty() {
+        def["type_params"] = type_params
+            .iter()
+            .map(|param| spec_str_lossy(param))
+            .collect::<Vec<_>>()
+            .into();
+    }
+    def
 }
 
 fn union_case_type_to_json(

@@ -1,9 +1,9 @@
 use thruput_contract_spec::{
     ContractEnumDef, ContractEnumVariant, ContractExceptionType,
-    ContractField, ContractSpec, ContractSpecId, ContractSpecMethod,
-    ContractSpecString, ContractStructDef, ContractType, ContractTypeDef,
-    ContractUnionCase, ContractUnionCaseType, ContractUnionDef,
-    ContractVectorType, SpecFragment, SpecInterfaceAnchor,
+    ContractField, ContractNamedType, ContractSpec, ContractSpecId,
+    ContractSpecMethod, ContractSpecString, ContractStructDef, ContractType,
+    ContractTypeDef, ContractUnionCase, ContractUnionCaseType,
+    ContractUnionDef, ContractVectorType, SpecFragment, SpecInterfaceAnchor,
     SpecInterfaceFragment, SpecMethodFragment,
 };
 use thruput_spec_tool::{
@@ -147,15 +147,11 @@ fn canonicalize_spec_groups_methods_and_type_defs() {
                     name: s("ping"),
                     args: vec![ContractField {
                         name: s("request"),
-                        ty: ContractType::Named {
-                            named: id("Payload"),
-                        },
+                        ty: named_of(id("Payload")),
                     }]
                     .try_into()
                     .unwrap(),
-                    return_type: ContractType::Named {
-                        named: id("Response"),
-                    },
+                    return_type: named_of(id("Response")),
                 },
             },
         },
@@ -164,11 +160,9 @@ fn canonicalize_spec_groups_methods_and_type_defs() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -202,6 +196,7 @@ fn canonicalize_spec_groups_methods_and_type_defs() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("Payload"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("count"),
                         ty: ContractType::U32,
@@ -215,6 +210,7 @@ fn canonicalize_spec_groups_methods_and_type_defs() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("Response"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("ok"),
                         ty: ContractType::Bool,
@@ -263,11 +259,9 @@ fn canonicalize_spec_merges_repeated_interface_buckets_when_throws_agree() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -289,11 +283,9 @@ fn canonicalize_spec_merges_repeated_interface_buckets_when_throws_agree() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -441,6 +433,7 @@ fn canonicalize_spec_dedups_identical_type_defs() {
     let payload = ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id("Payload"),
+            type_params: vec![].try_into().unwrap(),
             fields: vec![ContractField {
                 name: s("count"),
                 ty: ContractType::U32,
@@ -452,11 +445,10 @@ fn canonicalize_spec_dedups_identical_type_defs() {
     let response = ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id("Response"),
+            type_params: vec![].try_into().unwrap(),
             fields: vec![ContractField {
                 name: s("payload"),
-                ty: ContractType::Named {
-                    named: id("Payload"),
-                },
+                ty: named_of(id("Payload")),
             }]
             .try_into()
             .unwrap(),
@@ -482,9 +474,7 @@ fn canonicalize_spec_dedups_identical_type_defs() {
                     effect: None,
                     name: s("ping"),
                     args: vec![].try_into().unwrap(),
-                    return_type: ContractType::Named {
-                        named: id("Response"),
-                    },
+                    return_type: named_of(id("Response")),
                 },
             },
         },
@@ -521,11 +511,9 @@ fn canonicalize_spec_rejects_missing_named_type_defs() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -580,11 +568,9 @@ fn canonicalize_spec_rejects_conflicting_type_defs() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -618,6 +604,7 @@ fn canonicalize_spec_rejects_conflicting_type_defs() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("DemoError"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![].try_into().unwrap(),
                 },
             },
@@ -676,6 +663,7 @@ fn canonicalize_spec_shakes_unreachable_conflicting_type_defs() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("NeverUsed"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![].try_into().unwrap(),
                 },
             },
@@ -716,9 +704,7 @@ fn conflicting_defs_ignored_when_type_is_unreachable() {
                 name: s("configure"),
                 args: vec![ContractField {
                     name: s("cfg"),
-                    ty: ContractType::Named {
-                        named: id("SharedConfig"),
-                    },
+                    ty: named_of(id("SharedConfig")),
                 }]
                 .try_into()
                 .unwrap(),
@@ -749,6 +735,7 @@ fn conflicting_defs_ignored_when_type_is_unreachable() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("SharedConfig"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("limit"),
                         ty: ContractType::U32,
@@ -762,6 +749,7 @@ fn conflicting_defs_ignored_when_type_is_unreachable() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("SharedConfig"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![].try_into().unwrap(),
                 },
             },
@@ -787,11 +775,9 @@ fn canonicalize_spec_rejects_conflicting_interface_throws() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -800,11 +786,9 @@ fn canonicalize_spec_rejects_conflicting_interface_throws() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("OtherError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("OtherError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -853,11 +837,9 @@ fn parse_raw_fragments_decodes_concatenated_xdr_stream() {
                 interface_name: s("Named"),
                 interface_version: s("0.1.0"),
                 declared_by: declarer("test_if", "Iface"),
-                throws: vec![exn(ContractType::Named {
-                    named: id("DemoError"),
-                })]
-                .try_into()
-                .unwrap(),
+                throws: vec![exn(named_of(id("DemoError")))]
+                    .try_into()
+                    .unwrap(),
                 emits: vec![].try_into().unwrap(),
             },
         },
@@ -989,9 +971,7 @@ fn canonicalize_spec_resolves_types_in_multi_field_union_cases() {
                     effect: None,
                     name: s("get"),
                     args: vec![].try_into().unwrap(),
-                    return_type: ContractType::Named {
-                        named: id("Envelope"),
-                    },
+                    return_type: named_of(id("Envelope")),
                 },
             },
         },
@@ -999,6 +979,7 @@ fn canonicalize_spec_resolves_types_in_multi_field_union_cases() {
             type_def: ContractTypeDef::TypeDefUnion {
                 union_def: ContractUnionDef {
                     name: id("Envelope"),
+                    type_params: vec![].try_into().unwrap(),
                     cases: vec![
                         ContractUnionCase {
                             name: s("Empty"),
@@ -1013,9 +994,7 @@ fn canonicalize_spec_resolves_types_in_multi_field_union_cases() {
                                     struct_fields: vec![
                                         ContractField {
                                             name: s("payload"),
-                                            ty: ContractType::Named {
-                                                named: id("Payload"),
-                                            },
+                                            ty: named_of(id("Payload")),
                                         },
                                         ContractField {
                                             name: s("count"),
@@ -1031,9 +1010,7 @@ fn canonicalize_spec_resolves_types_in_multi_field_union_cases() {
                             discriminant: 2,
                             case_type: ContractUnionCaseType::UnionCaseTuple {
                                 tuple: vec![
-                                    ContractType::Named {
-                                        named: id("Payload"),
-                                    },
+                                    named_of(id("Payload")),
                                     ContractType::U32,
                                 ]
                                 .try_into()
@@ -1050,6 +1027,7 @@ fn canonicalize_spec_resolves_types_in_multi_field_union_cases() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("Payload"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("data"),
                         ty: ContractType::U32,
@@ -1116,6 +1094,7 @@ fn canonicalize_spec_exported_type_is_included_while_unreachable_regular_is_not(
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("ExportedEvent"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("value"),
                         ty: ContractType::U32,
@@ -1131,6 +1110,7 @@ fn canonicalize_spec_exported_type_is_included_while_unreachable_regular_is_not(
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("NeverUsedHelper"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![].try_into().unwrap(),
                 },
             },
@@ -1197,11 +1177,10 @@ fn canonicalize_spec_exported_type_pulls_in_transitive_deps() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("ExportedEvent"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("meta"),
-                        ty: ContractType::Named {
-                            named: id("Metadata"),
-                        },
+                        ty: named_of(id("Metadata")),
                     }]
                     .try_into()
                     .unwrap(),
@@ -1213,6 +1192,7 @@ fn canonicalize_spec_exported_type_pulls_in_transitive_deps() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("Metadata"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("tag"),
                         ty: ContractType::U64,
@@ -1354,17 +1334,13 @@ fn canonicalize_spec_resolves_type_defs_referenced_by_events() {
     // types are resolved transitively.
     let mut fragments = base_interface_fragments();
     fragments.push(SpecFragment::ExportedSpecEvent {
-        event_def: event_def(
-            "MintEvent",
-            ContractType::Named {
-                named: id("Payload"),
-            },
-        ),
+        event_def: event_def("MintEvent", named_of(id("Payload"))),
     });
     fragments.push(SpecFragment::SpecTypeDef {
         type_def: ContractTypeDef::TypeDefStruct {
             struct_def: ContractStructDef {
                 name: id("Payload"),
+                type_params: vec![].try_into().unwrap(),
                 fields: vec![ContractField {
                     name: s("count"),
                     ty: ContractType::U32,
@@ -1383,12 +1359,7 @@ fn canonicalize_spec_resolves_type_defs_referenced_by_events() {
     // Without the typedef fragment the named reference must fail.
     let mut missing = base_interface_fragments();
     missing.push(SpecFragment::ExportedSpecEvent {
-        event_def: event_def(
-            "MintEvent",
-            ContractType::Named {
-                named: id("Payload"),
-            },
-        ),
+        event_def: event_def("MintEvent", named_of(id("Payload"))),
     });
     assert_eq!(
         canonicalize_spec(&missing),
@@ -1410,10 +1381,7 @@ fn diagnostic_keeps_nested_module_path_and_crate_apart() {
     };
     let mut missing = base_interface_fragments();
     missing.push(SpecFragment::ExportedSpecEvent {
-        event_def: event_def(
-            "MintEvent",
-            ContractType::Named { named: nested },
-        ),
+        event_def: event_def("MintEvent", named_of(nested)),
     });
     assert_eq!(
         canonicalize_spec(&missing),
@@ -1521,17 +1489,15 @@ fn non_utf8_type_name_is_rejected_not_panicked() {
                     effect: None,
                     name: s("ping"),
                     args: vec![].try_into().unwrap(),
-                    return_type: ContractType::Named {
-                        named: ContractSpecId {
-                            crate_name: s("testcrate"),
-                            major: s("0"),
-                            module_path: s("testcrate"),
-                            declared: ContractSpecString::try_from(vec![
-                                0xC0u8, 0x80,
-                            ])
-                            .unwrap(),
-                        },
-                    },
+                    return_type: named_of(ContractSpecId {
+                        crate_name: s("testcrate"),
+                        major: s("0"),
+                        module_path: s("testcrate"),
+                        declared: ContractSpecString::try_from(vec![
+                            0xC0u8, 0x80,
+                        ])
+                        .unwrap(),
+                    }),
                 },
             },
         },
@@ -1551,11 +1517,11 @@ fn duplicate_exception_selector_with_different_types_is_rejected() {
                 throws: vec![
                     ContractExceptionType {
                         selector: 7,
-                        ty: ContractType::Named { named: id("ErrA") },
+                        ty: named_of(id("ErrA")),
                     },
                     ContractExceptionType {
                         selector: 7,
-                        ty: ContractType::Named { named: id("ErrB") },
+                        ty: named_of(id("ErrB")),
                     },
                 ]
                 .try_into()
@@ -1803,14 +1769,8 @@ fn iface_with_throws(
 fn conflicting_throws_ignored_when_interface_is_unanchored() {
     let spec = canonicalize_spec(&[
         iface_with_emits("A", &[]),
-        iface_with_throws(
-            "B",
-            &[exn(ContractType::Named { named: id("ErrX") })],
-        ),
-        iface_with_throws(
-            "B",
-            &[exn(ContractType::Named { named: id("ErrY") })],
-        ),
+        iface_with_throws("B", &[exn(named_of(id("ErrX")))]),
+        iface_with_throws("B", &[exn(named_of(id("ErrY")))]),
         anchor("A"),
     ])
     .unwrap();
@@ -1849,11 +1809,11 @@ fn selector_conflict_ignored_when_interface_is_unanchored() {
             &[
                 ContractExceptionType {
                     selector: 7,
-                    ty: ContractType::Named { named: id("ErrA") },
+                    ty: named_of(id("ErrA")),
                 },
                 ContractExceptionType {
                     selector: 7,
-                    ty: ContractType::Named { named: id("ErrB") },
+                    ty: named_of(id("ErrB")),
                 },
             ],
         ),
@@ -1910,9 +1870,7 @@ fn ledger_fixture() -> Vec<SpecFragment> {
                     name: s("steal"),
                     args: vec![ContractField {
                         name: s("cfg"),
-                        ty: ContractType::Named {
-                            named: id("LootCfg"),
-                        },
+                        ty: named_of(id("LootCfg")),
                     }]
                     .try_into()
                     .unwrap(),
@@ -1924,6 +1882,7 @@ fn ledger_fixture() -> Vec<SpecFragment> {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("LootCfg"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![].try_into().unwrap(),
                 },
             },
@@ -1998,29 +1957,21 @@ fn canonicalize_spec_without_exports_does_not_shake_methods() {
 // Signed tokens
 // ---------------------------------------------------------------------------
 
-fn signed_token(preimage_type: ContractType) -> ContractType {
+fn signed_token(payload: ContractType) -> ContractType {
     ContractType::SignedToken {
-        signed_token_preimage:
-            thruput_contract_spec::ContractSignedTokenPreimage {
-                preimage_type: Some(Box::new(preimage_type)),
-            },
+        signed_token_payload: Box::new(payload),
     }
 }
 
 fn opaque_signed_token() -> ContractType {
-    ContractType::SignedToken {
-        signed_token_preimage:
-            thruput_contract_spec::ContractSignedTokenPreimage {
-                preimage_type: None,
-            },
-    }
+    signed_token(ContractType::Opaque)
 }
 
 #[test]
-fn signed_token_args_canonicalize_and_resolve_preimage_typedefs() {
+fn signed_token_args_canonicalize_and_resolve_payload_typedefs() {
     // A signed-token arg followed by a normal calldata arg: the token must
     // stay a SignedToken node (not decay to u32), and the Named type inside
-    // its preimage must pull in the typedef.
+    // its payload must pull in the typedef.
     let spec = canon(&[
         SpecFragment::SpecInterface {
             interface_fragment: SpecInterfaceFragment {
@@ -2042,9 +1993,7 @@ fn signed_token_args_canonicalize_and_resolve_preimage_typedefs() {
                     args: vec![
                         ContractField {
                             name: s("auth"),
-                            ty: signed_token(ContractType::Named {
-                                named: id("TransferAuth"),
-                            }),
+                            ty: signed_token(named_of(id("TransferAuth"))),
                         },
                         ContractField {
                             name: s("amount"),
@@ -2061,6 +2010,7 @@ fn signed_token_args_canonicalize_and_resolve_preimage_typedefs() {
             type_def: ContractTypeDef::TypeDefStruct {
                 struct_def: ContractStructDef {
                     name: id("TransferAuth"),
+                    type_params: vec![].try_into().unwrap(),
                     fields: vec![ContractField {
                         name: s("amount"),
                         ty: ContractType::U64,
@@ -2076,19 +2026,17 @@ fn signed_token_args_canonicalize_and_resolve_preimage_typedefs() {
     let method = &spec.interfaces[0].methods[0];
     assert_eq!(
         method.args[0].ty,
-        signed_token(ContractType::Named {
-            named: id("TransferAuth"),
-        })
+        signed_token(named_of(id("TransferAuth")))
     );
     assert_eq!(method.args[1].ty, ContractType::U64);
-    // The preimage's Named type is reachable, so its typedef is retained.
+    // The payload's Named type is reachable, so its typedef is retained.
     assert_eq!(spec.type_defs.len(), 1);
 }
 
 #[test]
 fn opaque_signed_token_return_type_canonicalizes() {
     // A `Vec<Signed<Opaque>>` return (a wallet handing back several tokens):
-    // the erased preimage must survive canonicalization untouched.
+    // the erased (`Opaque`) payload must survive canonicalization untouched.
     let spec = canon(&[
         SpecFragment::SpecInterface {
             interface_fragment: SpecInterfaceFragment {
@@ -2132,8 +2080,8 @@ fn opaque_signed_token_return_type_canonicalizes() {
 }
 
 #[test]
-fn signed_token_preimage_missing_typedef_is_rejected() {
-    // collect_named_types must recurse into the token preimage: a Named
+fn signed_token_payload_missing_typedef_is_rejected() {
+    // collect_named_types must recurse into the token payload: a Named
     // type there without a typedef is an error, not a silent omission.
     let err = canon(&[
         SpecFragment::SpecInterface {
@@ -2155,9 +2103,7 @@ fn signed_token_preimage_missing_typedef_is_rejected() {
                     name: s("transfer"),
                     args: vec![ContractField {
                         name: s("auth"),
-                        ty: signed_token(ContractType::Named {
-                            named: id("MissingAuth"),
-                        }),
+                        ty: signed_token(named_of(id("MissingAuth"))),
                     }]
                     .try_into()
                     .unwrap(),
@@ -2222,6 +2168,7 @@ fn struct_def(name: &str, fields: Vec<ContractField>) -> ContractTypeDef {
     ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id(name),
+            type_params: vec![].try_into().unwrap(),
             fields: fields.try_into().unwrap(),
         },
     }
@@ -2237,7 +2184,8 @@ fn throws_signed_token_directly_is_rejected() {
 
 #[test]
 fn throws_opaque_signed_token_is_rejected() {
-    // An erased preimage is still a token: the payload is irrelevant.
+    // An erased (`Opaque`) payload is still a token: the payload type is
+    // irrelevant.
     assert!(matches!(
         canon_with_throws(opaque_signed_token(), vec![]),
         Err(SpecToolError::ExceptionCarriesAuthToken(_))
@@ -2249,9 +2197,7 @@ fn throws_struct_field_signed_token_is_rejected() {
     // The realistic shape: an error type that hands a token back.
     assert!(matches!(
         canon_with_throws(
-            ContractType::Named {
-                named: id("RefundError")
-            },
+            named_of(id("RefundError")),
             vec![struct_def(
                 "RefundError",
                 vec![ContractField {
@@ -2269,16 +2215,14 @@ fn throws_deeply_nested_signed_token_is_rejected() {
     // Wrapping in containers and another named type must not launder it.
     assert!(matches!(
         canon_with_throws(
-            ContractType::Named { named: id("Outer") },
+            named_of(id("Outer")),
             vec![
                 struct_def(
                     "Outer",
                     vec![ContractField {
                         name: s("inner"),
                         ty: ContractType::Option {
-                            option_inner: Box::new(ContractType::Named {
-                                named: id("Inner")
-                            }),
+                            option_inner: Box::new(named_of(id("Inner"))),
                         },
                     }],
                 ),
@@ -2305,9 +2249,7 @@ fn throws_recursive_type_without_token_is_accepted() {
     // A self-referential exception payload must terminate the walk rather
     // than recurse forever — and must not be falsely accused.
     let spec = canon_with_throws(
-        ContractType::Named {
-            named: id("TreeError"),
-        },
+        named_of(id("TreeError")),
         vec![struct_def(
             "TreeError",
             vec![
@@ -2318,9 +2260,7 @@ fn throws_recursive_type_without_token_is_accepted() {
                 ContractField {
                     name: s("cause"),
                     ty: ContractType::Option {
-                        option_inner: Box::new(ContractType::Named {
-                            named: id("TreeError"),
-                        }),
+                        option_inner: Box::new(named_of(id("TreeError"))),
                     },
                 },
             ],
@@ -2336,9 +2276,7 @@ fn throws_recursive_type_reaching_token_is_still_rejected() {
     // finite path, so the visited-set guard must not mask it.
     assert!(matches!(
         canon_with_throws(
-            ContractType::Named {
-                named: id("TreeError")
-            },
+            named_of(id("TreeError")),
             vec![struct_def(
                 "TreeError",
                 vec![
@@ -2349,9 +2287,7 @@ fn throws_recursive_type_reaching_token_is_still_rejected() {
                     ContractField {
                         name: s("cause"),
                         ty: ContractType::Option {
-                            option_inner: Box::new(ContractType::Named {
-                                named: id("TreeError")
-                            }),
+                            option_inner: Box::new(named_of(id("TreeError"))),
                         },
                     },
                 ],
@@ -2364,9 +2300,7 @@ fn throws_recursive_type_reaching_token_is_still_rejected() {
 #[test]
 fn throws_without_signed_token_is_accepted() {
     let spec = canon_with_throws(
-        ContractType::Named {
-            named: id("PlainError"),
-        },
+        named_of(id("PlainError")),
         vec![struct_def(
             "PlainError",
             vec![ContractField {
@@ -2453,7 +2387,17 @@ fn seg(
 
 /// A reference to a segmented id.
 fn named_of(id: ContractSpecId) -> ContractType {
-    ContractType::Named { named: id }
+    named_with(id, vec![])
+}
+
+/// A reference to a segmented id with type arguments.
+fn named_with(id: ContractSpecId, args: Vec<ContractType>) -> ContractType {
+    ContractType::Named {
+        named: ContractNamedType {
+            name: id,
+            args: args.try_into().unwrap(),
+        },
+    }
 }
 
 /// The one struct-def constructor: a def named by the whole id `id`, with
@@ -2465,6 +2409,7 @@ fn struct_of(
     ContractTypeDef::TypeDefStruct {
         struct_def: ContractStructDef {
             name: id,
+            type_params: vec![].try_into().unwrap(),
             fields: fields
                 .iter()
                 .map(|(name, ty)| ContractField {
@@ -2512,7 +2457,9 @@ fn field_ref_ids(
                         .iter()
                         .map(|f| {
                             let target = match &f.ty {
-                                ContractType::Named { named } => named.clone(),
+                                ContractType::Named { named } => {
+                                    named.name.clone()
+                                }
                                 other => {
                                     panic!("{other:?} is not a named type")
                                 }
@@ -2534,7 +2481,7 @@ fn id_struct(sym: &str, fields: &[(&str, ContractType)]) -> ContractTypeDef {
 }
 
 fn named(sym: &str) -> ContractType {
-    ContractType::Named { named: id(sym) }
+    named_of(id(sym))
 }
 
 /// The spec name each type def carries, in output order.

@@ -186,7 +186,7 @@ fn a_field_reference_resolves_to_the_referenced_types_own_id() {
             .find(|f| f.name == field)
             .unwrap_or_else(|| panic!("no field {field}"));
         match f.ty {
-            ContractTypeView::Named(name) => name,
+            ContractTypeView::Named(named) => named.name,
             other => panic!("field {field} is not a named type: {other:?}"),
         }
     };

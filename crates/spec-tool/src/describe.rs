@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 use thruput_contract_spec::{
-    ContractExceptionType, ContractSpecIdView, ContractType, ContractTypeDef,
-    ContractTypeName, SpecFragmentView,
+    ContractExceptionType, ContractNamedType, ContractSpecIdView,
+    ContractType, ContractTypeDef, ContractTypeName, SpecFragmentView,
 };
 use xdrs::txs;
 
@@ -115,7 +115,10 @@ pub fn build_describe(ty: &DescribableType) -> DescribeOutput {
         exception: ContractExceptionType {
             selector: ty.selector,
             ty: ContractType::Named {
-                named: ty.root.into(),
+                named: ContractNamedType {
+                    name: ty.root.into(),
+                    args: Default::default(),
+                },
             },
         },
         type_defs,

@@ -16,7 +16,21 @@ fn walk_type(ty: &ContractType, refs: &mut BTreeSet<ContractSpecId>) {
             }
         }
         ContractType::Named { named } => {
-            refs.insert(named.clone());
+            refs.insert(named.name.clone());
+            for arg in named.args.iter() {
+                walk_type(arg, refs);
+            }
+        }
+        ContractType::SignedToken {
+            signed_token_payload: inner,
+        }
+        | ContractType::Encoded {
+            encoded_inner: inner,
+        } => walk_type(inner, refs),
+        ContractType::AnyOf { any_of } => {
+            for member in any_of.iter() {
+                walk_type(member, refs);
+            }
         }
         _ => {}
     }
