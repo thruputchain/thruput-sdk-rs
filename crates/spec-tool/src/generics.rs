@@ -23,8 +23,100 @@ use std::collections::{BTreeMap, BTreeSet};
 use thruput_contract_spec::{
     ContractEventDef, ContractNamedType, ContractSpecId,
     ContractSpecInterface, ContractSpecString, ContractType, ContractTypeDef,
-    ContractUnionCaseType,
+    ContractUnionCaseType, SpecFragment,
 };
+
+/// `fragment` with the members of each `AnyOf` sorted, at any depth. The
+/// format compares an `AnyOf`'s members as a set, so two fragments that list
+/// one set in different orders describe the same type, and must compare
+/// equal when spec-tool merges them.
+pub(crate) fn sort_any_of_members(fragment: &SpecFragment) -> SpecFragment {
+    let mut fragment = fragment.clone();
+    let types: Vec<&mut ContractType> = match &mut fragment {
+        SpecFragment::SpecInterface { interface_fragment } => {
+            interface_fragment
+                .throws
+                .0
+                .iter_mut()
+                .map(|exn| &mut exn.ty)
+                .collect()
+        }
+        SpecFragment::SpecMethod { method_fragment } => {
+            let method = &mut method_fragment.method;
+            method
+                .args
+                .0
+                .iter_mut()
+                .map(|arg| &mut arg.ty)
+                .chain(std::iter::once(&mut method.return_type))
+                .collect()
+        }
+        SpecFragment::SpecTypeDef { type_def }
+        | SpecFragment::ExportedSpecTypeDef { type_def } => match type_def {
+            ContractTypeDef::TypeDefStruct { struct_def } => struct_def
+                .fields
+                .0
+                .iter_mut()
+                .map(|field| &mut field.ty)
+                .collect(),
+            ContractTypeDef::TypeDefUnion { union_def } => union_def
+                .cases
+                .0
+                .iter_mut()
+                .flat_map(|case| match &mut case.case_type {
+                    ContractUnionCaseType::UnionCaseTuple { tuple } => {
+                        tuple.0.iter_mut().collect::<Vec<_>>()
+                    }
+                    ContractUnionCaseType::UnionCaseStruct {
+                        struct_fields,
+                    } => struct_fields
+                        .0
+                        .iter_mut()
+                        .map(|field| &mut field.ty)
+                        .collect(),
+                    _ => Vec::new(),
+                })
+                .collect(),
+            _ => Vec::new(),
+        },
+        SpecFragment::SpecEvent { event_def }
+        | SpecFragment::ExportedSpecEvent { event_def } => event_def
+            .topics
+            .0
+            .iter_mut()
+            .chain(event_def.fields.0.iter_mut())
+            .map(|field| &mut field.ty)
+            .collect(),
+        _ => Vec::new(),
+    };
+    for ty in types {
+        sort_type(ty);
+    }
+    fragment
+}
+
+fn sort_type(ty: &mut ContractType) {
+    match ty {
+        ContractType::AnyOf { any_of } => {
+            any_of.0.iter_mut().for_each(sort_type);
+            any_of.0.sort();
+        }
+        ContractType::Named { named } => {
+            named.args.0.iter_mut().for_each(sort_type)
+        }
+        ContractType::Option { option_inner } => sort_type(option_inner),
+        ContractType::Vector { vector } => sort_type(&mut vector.element),
+        ContractType::Array { array } => sort_type(&mut array.element),
+        ContractType::Tuple { tuple } => {
+            tuple.0.iter_mut().for_each(sort_type)
+        }
+        ContractType::SignedToken {
+            signed_token_payload,
+        } => sort_type(signed_token_payload),
+        ContractType::Encoded { encoded_inner } => sort_type(encoded_inner),
+        _ => {}
+    }
+}
 
 /// What the wire carries where a type sits.
 #[derive(Clone, Copy, PartialEq, Eq)]

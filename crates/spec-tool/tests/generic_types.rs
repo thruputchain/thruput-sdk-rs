@@ -205,6 +205,12 @@ fn fixture(name: &str) -> ContractTypeDef {
 /// Canonicalizes one anchored interface whose single method takes `arg` and
 /// returns `ret`, plus every fixture definition.
 fn canon(arg: ContractType, ret: ContractType) -> Canonical {
+    canonicalize_spec(&fragments(arg, ret))
+}
+
+/// The fragments of an interface with one method, `run(arg) -> ret`, and
+/// every fixture definition.
+fn fragments(arg: ContractType, ret: ContractType) -> Vec<SpecFragment> {
     let (interface_name, interface_version) = (s("Demo"), s("0.1.0"));
     let declared_by = spec_id("test_if", "0.1", "Iface");
     let mut fragments = vec![
@@ -246,7 +252,7 @@ fn canon(arg: ContractType, ret: ContractType) -> Canonical {
             .into_iter()
             .map(|type_def| SpecFragment::SpecTypeDef { type_def }),
     );
-    canonicalize_spec(&fragments)
+    fragments
 }
 
 // --- Rules -------------------------------------------------------------------
@@ -443,6 +449,25 @@ fn missing_def_named_in_a_type_arg_is_rejected() {
     assert_eq!(
         canon(instance("Box", [named("Missing")]), Void),
         Err(SpecToolError::MissingTypeDef("c::Missing (c@0)".to_owned()))
+    );
+}
+
+/// `AnyOf` members are a set: two fragments that list one set in different
+/// orders describe one method, and the spec lists the members sorted.
+#[test]
+fn any_of_member_order_does_not_matter() {
+    let mut both = fragments(Void, token(any_of([U64, U32])));
+    both.extend(
+        fragments(Void, token(any_of([U32, U64])))
+            .into_iter()
+            .filter(|fragment| {
+                matches!(fragment, SpecFragment::SpecMethod { .. })
+            }),
+    );
+    let spec = canonicalize_spec(&both).unwrap();
+    assert_eq!(
+        spec.interfaces[0].methods[0].return_type,
+        token(any_of([U32, U64]))
     );
 }
 
