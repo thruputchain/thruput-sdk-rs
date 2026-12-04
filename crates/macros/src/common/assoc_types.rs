@@ -16,7 +16,7 @@
 
 use syn::fold::Fold;
 use syn::parse::Result;
-use syn::parse_quote;
+use syn::{parse_quote, parse_quote_spanned};
 
 /// The trait's associated types, in declaration order. Each is one type for
 /// every build and every caller: no default, no generics, no `#[cfg]`.
@@ -78,7 +78,10 @@ pub fn with_opaque(
     impl Fold for Opaque<'_> {
         fn fold_type(&mut self, ty: syn::Type) -> syn::Type {
             if is_assoc_type(&ty, self.0) {
-                return parse_quote! { ::thruput_sdk::signer::Opaque };
+                // Keep the span, so an error about `Opaque` points at the
+                // associated type in the trait.
+                let span = syn::spanned::Spanned::span(&ty);
+                return parse_quote_spanned! {span=> ::thruput_sdk::signer::Opaque };
             }
             syn::fold::fold_type(self, ty)
         }

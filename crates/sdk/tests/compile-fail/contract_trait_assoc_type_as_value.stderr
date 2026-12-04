@@ -1,9 +1,11 @@
-error[E0277]: the trait bound `thruput_sdk::Opaque: WriteXDR` is not satisfied
+error[E0277]: `thruput_sdk::Opaque` cannot be a contract call argument: it has no value encoding
   --> tests/compile-fail/contract_trait_assoc_type_as_value.rs:13:5
    |
 13 |     fn deposit(&mut self, asset: Self::Asset);
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `WriteXDR` is not implemented for `thruput_sdk::Opaque`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a contract value
    |
+   = help: the trait `WriteXDR` is not implemented for `thruput_sdk::Opaque`
+   = note: a `#[contract]` trait's client sees each associated type as `Opaque`, which has no value encoding: use an associated type only inside `Encoded<..>` or `Signed<..>`; a type of your own becomes a contract value with `#[contract_type]`
    = help: the following other types implement trait `WriteXDR`:
              &T
              &mut T
@@ -14,21 +16,24 @@ error[E0277]: the trait bound `thruput_sdk::Opaque: WriteXDR` is not satisfied
              (T0, T1, T2, T3)
              (T0, T1, T2, T3, T4)
            and $N others
+   = note: required for `thruput_sdk::Opaque` to implement `thruput_sdk::call::CallArg`
 note: required by a bound in `thruput_sdk::call::try_call_raw_with`
   --> src/call/calls.rs
    |
    | pub fn try_call_raw_with<ARGS, RET, X>(
    |        ----------------- required by a bound in this function
 ...
-   |     ARGS: WriteXDR + crate::CollectAuthHandles,
-   |           ^^^^^^^^ required by this bound in `try_call_raw_with`
+   |     ARGS: super::CallArg,
+   |           ^^^^^^^^^^^^^^ required by this bound in `try_call_raw_with`
 
-error[E0277]: the trait bound `thruput_sdk::Opaque: CollectAuthHandles` is not satisfied
+error[E0277]: `thruput_sdk::Opaque` cannot be a contract call argument: it has no value encoding
   --> tests/compile-fail/contract_trait_assoc_type_as_value.rs:13:5
    |
 13 |     fn deposit(&mut self, asset: Self::Asset);
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `CollectAuthHandles` is not implemented for `thruput_sdk::Opaque`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a contract value
    |
+   = help: the trait `CollectAuthHandles` is not implemented for `thruput_sdk::Opaque`
+   = note: a `#[contract]` trait's client sees each associated type as `Opaque`, which has no value encoding: use an associated type only inside `Encoded<..>` or `Signed<..>`; a type of your own becomes a contract value with `#[contract_type]`
    = help: the following other types implement trait `CollectAuthHandles`:
              &T
              ()
@@ -39,11 +44,12 @@ error[E0277]: the trait bound `thruput_sdk::Opaque: CollectAuthHandles` is not s
              (A, B, C, D, E, F)
              (A, B, C, D, E, F, G)
            and $N others
+   = note: required for `thruput_sdk::Opaque` to implement `thruput_sdk::call::CallArg`
 note: required by a bound in `thruput_sdk::call::try_call_raw_with`
   --> src/call/calls.rs
    |
    | pub fn try_call_raw_with<ARGS, RET, X>(
    |        ----------------- required by a bound in this function
 ...
-   |     ARGS: WriteXDR + crate::CollectAuthHandles,
-   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `try_call_raw_with`
+   |     ARGS: super::CallArg,
+   |           ^^^^^^^^^^^^^^ required by this bound in `try_call_raw_with`

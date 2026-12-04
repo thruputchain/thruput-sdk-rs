@@ -26,8 +26,8 @@ pub fn try_call_raw_with<ARGS, RET, X>(
     on_exn: impl for<'s> FnOnce(RawExceptionRef<'s>) -> X,
 ) -> Result<RET, RawCallError<X>>
 where
-    ARGS: WriteXDR + crate::CollectAuthHandles,
-    RET: ReadXDROwned + crate::ReceiveAuthHandles,
+    ARGS: super::CallArg,
+    RET: super::CallReturn,
 {
     with_call_scratch(|buf, auth_buf| {
         encode_args_into(buf, args).map_err(widen_uninhabited_exn)?;
