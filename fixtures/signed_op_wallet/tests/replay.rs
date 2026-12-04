@@ -7,14 +7,13 @@
 //! across blocks it is a consumed pair.
 
 use ed25519_dalek::{Signer, SigningKey};
+use signed_op_wallet::{Allowance, GrantRequest, SignedOpWalletClient};
 use thruput_domain_separator::SignedOp as SignedOpPreimage;
-use thruput_signed_op::{Operation, SignedOpClient, SignedOpError};
 use thruput_sdk::signer::Signed;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
-use thruput_sdk::xdr::BytesM;
 use thruput_sdk::*;
-use signed_op_wallet::{Grant, SignedOpWalletClient};
+use thruput_signed_op::{Operation, SignedOpClient, SignedOpError};
 
 const ALICE_SEED: [u8; 32] = [0x11; 32];
 const MALLORY_SEED: [u8; 32] = [0x22; 32];
@@ -50,8 +49,9 @@ fn setup() -> thruput_sdk::TestEnvironmentHandle {
 }
 
 fn current_height(env: &thruput_sdk::TestEnvironmentHandle) -> BlockHeight {
-    let result = env
-        .transact(|tx| tx.call(&wallet()).run(thruput_sdk::block::get_block_height));
+    let result = env.transact(|tx| {
+        tx.call(&wallet()).run(thruput_sdk::block::get_block_height)
+    });
     result.assert_success();
     result.assert_return_as::<BlockHeight>()
 }
@@ -62,8 +62,8 @@ fn sign(
     seed: &[u8; 32],
     verifying_contract: &ContractAddress,
     uniquifier: Uniquifier,
-    body: &Grant,
-) -> (Operation, Ed25519Signature) {
+    body: &GrantRequest,
+) -> (Operation<GrantRequest>, Ed25519Signature) {
     let key = SigningKey::from_bytes(seed);
     let preimage = SignedOpPreimage {
         network: thruput_sdk::test_network_hash(),
@@ -76,7 +76,7 @@ fn sign(
     let op = Operation {
         block_expiry_height: uniquifier.block_expiry_height,
         nonce: uniquifier.nonce,
-        body: BytesM(thruput_sdk::xdr::cxs::encode(body).expect("encoding the body")),
+        body: Encoded::new(body).expect("encoding the body"),
     };
     (op, Ed25519Signature::from(key.sign(&preimage).to_bytes()))
 }
@@ -93,13 +93,13 @@ fn alice_grant(
     env: &thruput_sdk::TestEnvironmentHandle,
     ahead: i64,
     nonce: u64,
-) -> (Operation, Ed25519Signature) {
+) -> (Operation<GrantRequest>, Ed25519Signature) {
     let expiry = current_height(env) + ahead;
     sign(
         &ALICE_SEED,
         &wallet(),
         uniquifier(expiry, nonce),
-        &Grant { amount: AMOUNT },
+        &GrantRequest { amount: AMOUNT },
     )
 }
 
@@ -107,16 +107,24 @@ fn alice_grant(
 /// the submitter is the named consumer.
 fn submit(
     env: &thruput_sdk::TestEnvironmentHandle,
-    op: Operation,
+    op: Operation<GrantRequest>,
     signature: Ed25519Signature,
 ) -> thruput_sdk::TransactResult {
+    let source = (op.block_expiry_height, op.nonce);
     env.transact(|tx| {
         tx.call(&submitter()).run(move || {
-            let token: Signed<u64> = SignedOpClient::new(&wallet())
-                .execute_signed_op(op, &signature)
+            // The interface's client knows no wallet: it takes the body as
+            // bytes and returns an opaque token. This wallet's spec says the
+            // token's payload is an `Allowance`.
+            let token: Signed<Allowance> = SignedOpClient::new(&wallet())
+                .execute_signed_op(op.into_opaque(), &signature)
                 .assume();
-            let (amount, minter) = token.consume();
-            assert_eq!(amount, AMOUNT);
+            let (allowance, minter) = token.consume();
+            assert_eq!(allowance.amount, AMOUNT);
+            assert_eq!(
+                (allowance.source.block_expiry_height, allowance.source.nonce),
+                source
+            );
             assert_eq!(minter, wallet());
         })
     })
@@ -130,7 +138,7 @@ macro_rules! assert_refuses {
         $env.transact(|tx| {
             tx.call(&submitter()).run(move || {
                 let result = SignedOpClient::new(&wallet())
-                    .try_execute_signed_op(op, &signature);
+                    .try_execute_signed_op(op.into_opaque(), &signature);
                 assert_eq!(result.unwrap_err().try_as(), Some($expected));
             })
         })
@@ -222,13 +230,18 @@ fn an_expired_operation_is_refused() {
 fn a_consumed_operation_reports_expired_once_past_its_height() {
     let env = setup();
     let u = uniquifier(current_height(&env) + 1, NONCE);
-    let (op, sig) =
-        sign(&ALICE_SEED, &wallet(), u.clone(), &Grant { amount: AMOUNT });
+    let (op, sig) = sign(
+        &ALICE_SEED,
+        &wallet(),
+        u.clone(),
+        &GrantRequest { amount: AMOUNT },
+    );
     submit(&env, op, sig).assert_success();
     env.advance_block();
     env.advance_block();
 
-    let (op, sig) = sign(&ALICE_SEED, &wallet(), u, &Grant { amount: AMOUNT });
+    let (op, sig) =
+        sign(&ALICE_SEED, &wallet(), u, &GrantRequest { amount: AMOUNT });
     assert_refuses!(&env, op, sig, SignedOpError::Expired);
 }
 
@@ -239,8 +252,12 @@ fn pruning_waits_for_expiry_and_never_revives_an_operation() {
     let env = setup();
     let expiry = current_height(&env) + 1;
     let u = uniquifier(expiry.clone(), NONCE);
-    let (op, sig) =
-        sign(&ALICE_SEED, &wallet(), u.clone(), &Grant { amount: AMOUNT });
+    let (op, sig) = sign(
+        &ALICE_SEED,
+        &wallet(),
+        u.clone(),
+        &GrantRequest { amount: AMOUNT },
+    );
     submit(&env, op, sig).assert_success();
     env.advance_block();
 
@@ -252,7 +269,8 @@ fn pruning_waits_for_expiry_and_never_revives_an_operation() {
     env.advance_block();
     // Pruning again is a no-op, and the operation itself is dead regardless.
     prune(&env, &u).assert_success();
-    let (op, sig) = sign(&ALICE_SEED, &wallet(), u, &Grant { amount: AMOUNT });
+    let (op, sig) =
+        sign(&ALICE_SEED, &wallet(), u, &GrantRequest { amount: AMOUNT });
     assert_refuses!(&env, op, sig, SignedOpError::Expired);
 }
 
@@ -266,7 +284,7 @@ fn a_signature_from_another_key_is_refused() {
         &MALLORY_SEED,
         &wallet(),
         uniquifier(expiry, NONCE),
-        &Grant { amount: AMOUNT },
+        &GrantRequest { amount: AMOUNT },
     );
     assert_refuses!(&env, op, sig, SignedOpError::InvalidSignature);
 }
@@ -279,7 +297,7 @@ fn an_operation_signed_for_another_wallet_is_refused() {
         &ALICE_SEED,
         &ContractAddress::named("some-other-wallet"),
         uniquifier(expiry, NONCE),
-        &Grant { amount: AMOUNT },
+        &GrantRequest { amount: AMOUNT },
     );
     assert_refuses!(&env, op, sig, SignedOpError::InvalidSignature);
 }
@@ -288,7 +306,9 @@ fn an_operation_signed_for_another_wallet_is_refused() {
 fn a_tampered_body_is_refused() {
     let env = setup();
     let (mut op, sig) = alice_grant(&env, 8, NONCE);
-    let last = op.body.0.len() - 1;
-    op.body.0[last] ^= 0x01;
+    let mut bytes = op.body.into_bytes();
+    let last = bytes.len() - 1;
+    bytes.0[last] ^= 0x01;
+    op.body = Encoded::from_bytes(bytes);
     assert_refuses!(&env, op, sig, SignedOpError::InvalidSignature);
 }

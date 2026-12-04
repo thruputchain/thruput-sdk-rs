@@ -55,6 +55,12 @@ impl<T> Encoded<T> {
     pub fn into_bytes(self) -> BytesM {
         self.bytes
     }
+
+    /// The same bytes, as a value whose type the holder does not know: what
+    /// a caller that only passes it on, such as a relayer, holds.
+    pub fn into_opaque(self) -> Encoded<crate::signer::Opaque> {
+        Encoded::from_bytes(self.bytes)
+    }
 }
 
 #[cfg(feature = "alloc-api")]
