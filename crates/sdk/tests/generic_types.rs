@@ -39,6 +39,13 @@ pub enum Page<T> {
     Items(Vec<T>) = 1,
 }
 
+/// Parameters named like the encoding derives' own (`R`, `F`, `W`) compile.
+#[contract_type]
+pub struct Pair<L, R> {
+    pub left: L,
+    pub right: R,
+}
+
 /// A type that is not generic, holding generic ones: it must still be a
 /// contract type, and mintable.
 #[contract_type]
