@@ -514,10 +514,13 @@ bypass.
 `thruput-signed-op` is the wallet-facing shape of this — Thruput's
 ERC-1271 equivalent, with the message typed and domain-separated in the
 spirit of EIP-712 and replay-protected by the chain's uniquifier model.
+Each wallet chooses its `Request`, the body its owner signs, and its `Grant`,
+the payload of the token it mints, and its contract spec records both.
 `execute_signed_op` returns the one auth token a wallet mints — the root of
 whatever it authorizes, with tokens for downstream contracts as child nodes.
-The caller names its payload type with `Signed::assume`, then consumes it
-and checks its minter against the wallet address it trusts.
+A caller through `SignedOpClient` names the payload type with
+`Signed::assume`, then consumes it and checks its minter against the wallet
+address it trusts.
 
 ### Minting limits
 

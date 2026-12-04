@@ -205,10 +205,34 @@ pub static SPECS: &[Spec] = &[
             HasId("TransferAuth"),
         ],
     },
-    // `Signed<Opaque>` has an erased payload type: `Opaque`.
+    // A `SignedOp` wallet's spec records the types it chose for the
+    // interface's associated types: the body it accepts, as the argument of
+    // `Operation<T>`, and the payload of the token it mints.
     Spec {
         contract: "signed_op_wallet",
-        checks: &[Has(r#""kind":"signed_token","payload":{"kind":"opaque"}"#)],
+        checks: &[
+            Has(r#""name":"SignedOp","version":"0.2.0""#),
+            Matches(
+                r#""name":"op","type":\{"kind":"named","name":\{[^}]*"declared":"Operation"\},"args":\[\{"kind":"named","name":\{[^}]*"declared":"GrantRequest"\}\}\]\}"#,
+            ),
+            Matches(
+                r#""return_type":\{"kind":"signed_token","payload":\{"kind":"named","name":\{[^}]*"declared":"Allowance"\}\}\}"#,
+            ),
+            HasId("GrantRequest"),
+        ],
+    },
+    // One of several grant types: the token's payload is an `AnyOf`.
+    Spec {
+        contract: "permit_wallet",
+        checks: &[
+            Matches(
+                r#""name":"op","type":\{"kind":"named","name":\{[^}]*"declared":"Operation"\},"args":\[\{"kind":"named","name":\{[^}]*"declared":"WalletRequest"\}\}\]\}"#,
+            ),
+            Matches(
+                r#""kind":"signed_token","payload":\{"kind":"any_of","members":\[\{"kind":"named","name":\{[^}]*"declared":"PermitGrant"\}\},\{"kind":"named","name":\{[^}]*"declared":"DeleteAllowanceGrant"\}\}\]\}"#,
+            ),
+            HasId("WalletRequest"),
+        ],
     },
     // Cross-crate event shaking: event_shaking_subset implements only the
     // `Adopted` trait from event_shaking_if; `Orphan` is never implemented.
