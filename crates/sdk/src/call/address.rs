@@ -8,6 +8,7 @@ use core::marker::PhantomData;
 use core::ops::Deref;
 
 use super::{ContractClient, RefArg, RefArgElement};
+use crate::ContractHash;
 use crate::collect_auth_handles::{AuthHandleBuf, CollectAuthHandles};
 use crate::event::{IntoTopic, TopicSrc};
 use crate::mintable::{ChildNodeBuf, Mintable, MintableType};
@@ -99,6 +100,15 @@ impl<C> Address<C> {
         C: Provides<D, I>,
     {
         Address::new(self.address)
+    }
+
+    /// The code hash of the contract deployed at this address, or `None` if
+    /// nothing is deployed at it. Compare it with a trusted [`ContractHash`] to
+    /// check what the address runs; see
+    /// [`get_contract_hash_at`](crate::get_contract_hash_at).
+    #[inline]
+    pub fn contract_hash(&self) -> Option<ContractHash<C>> {
+        crate::get_contract_hash_at(&self.address).map(ContractHash::new)
     }
 }
 

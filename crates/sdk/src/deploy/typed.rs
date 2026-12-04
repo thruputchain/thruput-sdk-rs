@@ -65,6 +65,17 @@ impl<C> ContractHash<C> {
         ContractHash::new(self.hash)
     }
 
+    /// The code hash of the current contract, typed as a contract called
+    /// through `C`. A contract deploys a copy of itself with
+    /// `ContractHash::<SelfClient>::current().deploy(&nonce)`.
+    ///
+    /// See [`get_contract_hash`](super::get_contract_hash) for the one frame
+    /// where this throws.
+    #[inline]
+    pub fn current() -> Self {
+        Self::new(super::get_contract_hash())
+    }
+
     /// Deploy a contract with this code from the current contract, and
     /// return its address.
     ///

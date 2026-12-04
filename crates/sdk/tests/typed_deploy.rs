@@ -352,3 +352,112 @@ fn several_clients_share_one_code_hash() {
         assert_eq!(narrowed.client().name_len(), 5);
     });
 }
+
+/// Reports the code hash of its own frame, and of an address, from inside a
+/// contract.
+pub struct Inspector;
+
+#[contract]
+impl Inspector {
+    pub fn own_code() -> SHA256Hash {
+        get_contract_hash()
+    }
+
+    pub fn code_at(address: &ContractAddress) -> Option<SHA256Hash> {
+        get_contract_hash_at(address)
+    }
+
+    /// Deploys a copy of itself.
+    pub fn copy(nonce: &DeployNonce) -> Address<InspectorClient> {
+        ContractHash::<InspectorClient>::current().deploy(nonce)
+    }
+}
+
+const INSPECTOR: ContractAddress = ContractAddress::new([0x45; 32]);
+
+#[test]
+fn deployed_address_reports_its_contract_hash() {
+    run(|code| {
+        let drop = code.deploy(&SALT);
+        assert_eq!(drop.contract_hash(), Some(code));
+        assert_eq!(
+            get_contract_hash_at(drop.address()),
+            Some(code.into_hash())
+        );
+
+        // The typed hash keeps the address's client type.
+        let both: Address<(DropClient, MetadataClient)> = drop.cast();
+        assert_eq!(both.contract_hash(), Some(code.cast()));
+
+        // Another code deploys to an address reporting the other hash.
+        let factory: Address<FactoryClient> = Address::new(FACTORY);
+        let factory_code = factory.contract_hash().unwrap();
+        assert_ne!(factory_code.into_hash(), code.into_hash());
+    });
+}
+
+#[test]
+fn undeployed_address_has_no_contract_hash() {
+    run(|code| {
+        let predicted = code.deploy_address(&SALT);
+        assert_eq!(predicted.contract_hash(), None);
+        assert_eq!(get_contract_hash_at(predicted.address()), None);
+
+        // Deploying it earlier in the same transaction makes it count.
+        code.deploy(&SALT);
+        assert_eq!(predicted.contract_hash(), Some(code));
+    });
+}
+
+#[test]
+fn contract_reports_its_own_contract_hash() {
+    let env = TestEnvironment::no_cost();
+    let inspector = env.register_mock(Inspector::__mock);
+    inspector.deploy_contract_to(&INSPECTOR);
+    let inspector_code = *inspector.as_hash();
+    let drop_code = *env.register_mock(drop_mock).as_hash();
+    env.transact(move |tx| {
+        tx.call(&CALLER).run(move || {
+            let inspector = InspectorClient::new(&INSPECTOR);
+            assert_eq!(inspector.own_code(), inspector_code);
+            assert_eq!(inspector.code_at(&INSPECTOR), Some(inspector_code));
+            assert_eq!(inspector.code_at(&FACTORY), None);
+
+            let drop =
+                ContractHash::<DropClient>::new(drop_code).deploy(&SALT);
+            assert_eq!(inspector.code_at(drop.address()), Some(drop_code));
+
+            let copy = inspector.copy(&SALT);
+            assert_ne!(copy.into_address(), INSPECTOR);
+            assert_eq!(
+                copy.contract_hash().map(ContractHash::into_hash),
+                Some(inspector_code)
+            );
+            assert_eq!(copy.client().own_code(), inspector_code);
+        })
+    })
+    .assert_success();
+}
+
+#[test]
+fn root_frame_with_nothing_deployed() {
+    let env = TestEnvironment::no_cost();
+
+    // Nothing is deployed at the caller's address, so there is no code
+    // hash for it, and none for the frame running as it.
+    env.transact(|tx| {
+        tx.call(&CALLER).run(|| {
+            assert_eq!(get_contract_hash_at(&get_current_address()), None);
+        })
+    })
+    .assert_success();
+
+    let exn: LibraryExn = env
+        .transact(|tx| {
+            tx.call(&CALLER).run(|| {
+                get_contract_hash();
+            })
+        })
+        .assert_abort_as();
+    assert!(exn.is_storage_missing());
+}
