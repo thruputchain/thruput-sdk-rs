@@ -34,6 +34,7 @@ mod contract_result;
 mod encode;
 mod raw_call_error;
 mod ref_arg;
+mod value;
 
 pub use address::{Address, At, Interfaces, Provides, Sole};
 pub use calls::*;
@@ -42,3 +43,4 @@ pub use contract_result::*;
 pub use encode::*;
 pub use raw_call_error::*;
 pub use ref_arg::*;
+pub use value::*;
