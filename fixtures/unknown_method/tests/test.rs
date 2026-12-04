@@ -24,7 +24,7 @@ fn absent() -> ContractEntrypointID {
 fn undefined_method_throws_unknown_method() {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let contract = unknown_method::register_mock_contract(&env);
-    let code = CodeHash::<DefinedClient>::of_mock(&contract);
+    let code = ContractHash::<DefinedClient>::of_mock(&contract);
 
     env.transact(|tx| {
         tx.call(&CALLER).run(move || {

@@ -21,7 +21,7 @@ fn with_client(
 ) {
     let contract = load_rv32_contract(RV32_PATH);
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<MemIntrinsicsClient>::new(
+    let code = ContractHash::<MemIntrinsicsClient>::new(
         env.setup_create_contract(&contract),
     );
     env.transact(|tx| {

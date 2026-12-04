@@ -1,4 +1,4 @@
-use thruput_sdk::{CodeHash, DeployNonce, Named};
+use thruput_sdk::{ContractHash, DeployNonce, Named};
 
 static CALLEE_NONCE: DeployNonce = DeployNonce::new(
     thruput_sdk::sha256_static!("VERSIONED_CALLEE_EXAMPLE_TEST_NONCE"),
@@ -13,13 +13,13 @@ fn cross_call_uses_explicit_trait_version_entrypoint() {
 
     let callee_contract = versioned_callee::register_mock_contract(&env);
     let callee_code =
-        CodeHash::<versioned_callee::VersionedCalleeClient>::of_mock(
+        ContractHash::<versioned_callee::VersionedCalleeClient>::of_mock(
             &callee_contract,
         );
 
     let caller_contract = versioned_caller::register_mock_contract(&env);
     let caller_code =
-        CodeHash::<versioned_caller::VersionedCallerClient>::of_mock(
+        ContractHash::<versioned_caller::VersionedCallerClient>::of_mock(
             &caller_contract,
         );
 

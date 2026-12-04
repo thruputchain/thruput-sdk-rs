@@ -1,4 +1,4 @@
-//! [`CodeHash<C>`] and [`DeployNonce`]: the two inputs of a deployment, each
+//! [`ContractHash<C>`] and [`DeployNonce`]: the two inputs of a deployment, each
 //! with its own type.
 
 use core::cmp::Ordering;
@@ -28,14 +28,14 @@ use crate::{AuthTokenError, FaultString};
 /// `&SHA256Hash` implicitly; see [Deployment](crate#deployment). `Debug` is
 /// implemented on host targets only.
 #[repr(transparent)]
-pub struct CodeHash<C> {
+pub struct ContractHash<C> {
     hash: SHA256Hash,
-    // `fn() -> C` keeps `CodeHash<C>` `Send`, `Sync` and `Copy` whatever `C`
+    // `fn() -> C` keeps `ContractHash<C>` `Send`, `Sync` and `Copy` whatever `C`
     // is: no `C` is ever held.
     client: PhantomData<fn() -> C>,
 }
 
-impl<C> CodeHash<C> {
+impl<C> ContractHash<C> {
     /// Type `hash` as the code of a contract called through `C`.
     pub const fn new(hash: SHA256Hash) -> Self {
         Self {
@@ -46,7 +46,7 @@ impl<C> CodeHash<C> {
 
     /// Type a borrowed `hash` as the code of a contract called through `C`.
     pub const fn from_ref(hash: &SHA256Hash) -> &Self {
-        // SAFETY: `CodeHash<C>` is `repr(transparent)` over `SHA256Hash`.
+        // SAFETY: `ContractHash<C>` is `repr(transparent)` over `SHA256Hash`.
         unsafe { &*(hash as *const SHA256Hash as *const Self) }
     }
 
@@ -61,8 +61,8 @@ impl<C> CodeHash<C> {
     }
 
     /// The same hash, retyped without a check.
-    pub const fn cast<D>(self) -> CodeHash<D> {
-        CodeHash::new(self.hash)
+    pub const fn cast<D>(self) -> ContractHash<D> {
+        ContractHash::new(self.hash)
     }
 
     /// The code hash of the current contract, typed as a contract called
@@ -169,50 +169,50 @@ impl fmt::Debug for DeployNonce {
 
 // The usual derives would bound `C`, which is only a marker.
 
-impl<C> Clone for CodeHash<C> {
+impl<C> Clone for ContractHash<C> {
     #[inline]
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<C> Copy for CodeHash<C> {}
+impl<C> Copy for ContractHash<C> {}
 
-impl<C> Default for CodeHash<C> {
+impl<C> Default for ContractHash<C> {
     fn default() -> Self {
         Self::new(SHA256Hash::default())
     }
 }
 
 #[cfg(not(target_arch = "riscv32"))]
-impl<C> fmt::Debug for CodeHash<C> {
+impl<C> fmt::Debug for ContractHash<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(&self.hash, f)
     }
 }
 
-impl<C> PartialEq for CodeHash<C> {
+impl<C> PartialEq for ContractHash<C> {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
         self.hash == other.hash
     }
 }
 
-impl<C> Eq for CodeHash<C> {}
+impl<C> Eq for ContractHash<C> {}
 
-impl<C> PartialOrd for CodeHash<C> {
+impl<C> PartialOrd for ContractHash<C> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<C> Ord for CodeHash<C> {
+impl<C> Ord for ContractHash<C> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.hash.cmp(&other.hash)
     }
 }
 
-impl<C> Hash for CodeHash<C> {
+impl<C> Hash for ContractHash<C> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         Hash::hash(&self.hash, state);
     }
@@ -356,5 +356,5 @@ macro_rules! encodes_as_sha256_hash {
     };
 }
 
-encodes_as_sha256_hash!([C] CodeHash<C>, |this| &this.hash);
+encodes_as_sha256_hash!([C] ContractHash<C>, |this| &this.hash);
 encodes_as_sha256_hash!([] DeployNonce, |this| &this.0);

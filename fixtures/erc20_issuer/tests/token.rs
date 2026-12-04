@@ -43,7 +43,7 @@ fn register(
     env: &TestEnvironmentHandle,
 ) -> (
     thruput_sdk::types::Contract,
-    CodeHash<(ERC20AdminClient, ERC20MetadataClient, ERC20Client)>,
+    ContractHash<(ERC20AdminClient, ERC20MetadataClient, ERC20Client)>,
 ) {
     if let Some(path) = std::env::var_os("ISSUER_TOKEN_RV32_ARTIFACT") {
         let contract = thruput_sdk::types::Contract::kRv32 {
@@ -53,11 +53,11 @@ fn register(
                 ),
             },
         };
-        let code = CodeHash::new(env.setup_create_contract(&contract));
+        let code = ContractHash::new(env.setup_create_contract(&contract));
         (contract, code)
     } else {
         let mock = erc20_issuer::register_mock_contract(env);
-        (mock.as_contract(), CodeHash::of_mock(&mock))
+        (mock.as_contract(), ContractHash::of_mock(&mock))
     }
 }
 fn setup_with(policy: Policy) -> TestEnvironmentHandle {

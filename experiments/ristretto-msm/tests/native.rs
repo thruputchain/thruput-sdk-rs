@@ -3,7 +3,7 @@ use thruput_sdk::Named;
 
 fn run(check: fn(&ristretto_msm::RistrettoMsmClient)) {
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let code = thruput_sdk::CodeHash::of_mock(
+    let code = thruput_sdk::ContractHash::of_mock(
         &ristretto_msm::register_mock_contract(&env),
     );
     env.transact(|tx| {

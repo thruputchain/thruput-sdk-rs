@@ -22,10 +22,10 @@ struct WideSlots {
     d: Value<u64>,
 }
 
-fn setup() -> (TestEnvironmentHandle, CodeHash<SlotReorderClient>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<SlotReorderClient>) {
     let env = TestEnvironment::no_cost();
     let contract = slot_reorder::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&contract);
+    let code = ContractHash::of_mock(&contract);
     (env, code)
 }
 

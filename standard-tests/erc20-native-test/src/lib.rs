@@ -8,7 +8,7 @@ pub use thruput_erc20_test::*;
 
 use thruput_sdk::hash_ident;
 use thruput_sdk::{
-    CodeHash, ContractAddress, MatchExn, Named, SHA256Hash,
+    ContractAddress, ContractHash, MatchExn, Named, SHA256Hash,
     TestEnvironmentHandle,
 };
 
@@ -16,7 +16,7 @@ pub fn test_erc20_contract(
     env: TestEnvironmentHandle,
     test_contract_hash: &SHA256Hash,
 ) {
-    let target = CodeHash::new(*test_contract_hash);
+    let target = ContractHash::new(*test_contract_hash);
 
     let result = env.transact(|tx| {
         tx.call(&ContractAddress::named("erc20_test")).run(move || {

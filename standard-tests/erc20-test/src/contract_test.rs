@@ -17,7 +17,7 @@ hash_ident! { static TEST_NONCE: DeployNonce; }
 hash_ident! { static OTHER: ContractAddress; }
 
 pub fn erc20_test_setup(
-    target: &CodeHash<ERC20Client>,
+    target: &ContractHash<ERC20Client>,
 ) -> Address<ERC20Client> {
     // Deploy the target contract
     target.deploy(&TEST_NONCE)

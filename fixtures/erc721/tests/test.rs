@@ -55,7 +55,7 @@ fn onchain_metadata() -> TokenMetadata {
 /// `ALICE`.
 fn deploy_token(env: &TestEnvironmentHandle) -> ContractAddress {
     let contract = erc721::register_mock_contract(env);
-    let code = CodeHash::<NftAdminClient>::of_mock(&contract);
+    let code = ContractHash::<NftAdminClient>::of_mock(&contract);
 
     let result = env.transact(|tx| {
         tx.call(&ADMIN).run(move || {
@@ -80,10 +80,10 @@ fn deploy_token(env: &TestEnvironmentHandle) -> ContractAddress {
 fn deploy_destinations(
     env: &TestEnvironmentHandle,
 ) -> (ContractAddress, ContractAddress) {
-    let receiver_code = CodeHash::<ReceiverClient>::of_mock(
+    let receiver_code = ContractHash::<ReceiverClient>::of_mock(
         &erc721_receiver::register_mock_contract(env),
     );
-    let counter_code = CodeHash::<counter::CounterClient>::of_mock(
+    let counter_code = ContractHash::<counter::CounterClient>::of_mock(
         &counter::register_mock_contract(env),
     );
 
@@ -166,7 +166,7 @@ fn approvals_for_all(
 fn mint_sets_owner_balance_metadata_and_events() {
     let env = TestEnvironment::no_cost();
     let contract = erc721::register_mock_contract(&env);
-    let code = CodeHash::<(
+    let code = ContractHash::<(
         NftAdminClient,
         ERC721Client,
         ERC721MetadataClient,

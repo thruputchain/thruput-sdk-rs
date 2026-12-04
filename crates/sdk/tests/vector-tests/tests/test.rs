@@ -8,10 +8,10 @@ static NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("VECTOR_TEST_NONCE"));
 
 /// Helper: set up the fibonacci contract in a test environment.
-fn setup() -> (TestEnvironmentHandle, CodeHash<VectorTestClient>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<VectorTestClient>) {
     let env = TestEnvironment::no_cost();
     let contract = env.register_mock(VectorTestContract::__mock);
-    let code = CodeHash::<VectorTestClient>::of_mock(&contract);
+    let code = ContractHash::<VectorTestClient>::of_mock(&contract);
     (env, code)
 }
 

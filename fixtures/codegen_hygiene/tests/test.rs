@@ -8,7 +8,7 @@ static NONCE: DeployNonce =
 fn params_named_after_generated_locals_pass_through() {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let contract = codegen_hygiene::register_mock_contract(&env);
-    let code = CodeHash::<HygieneClient>::of_mock(&contract);
+    let code = ContractHash::<HygieneClient>::of_mock(&contract);
 
     env.transact(|tx| {
         tx.call(&ContractAddress::named("test")).run(move || {

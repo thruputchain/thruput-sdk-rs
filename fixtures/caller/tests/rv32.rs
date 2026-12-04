@@ -8,7 +8,7 @@ use common::*;
 use std::sync::{Arc, Mutex};
 use thruput_erc20_if::ERC20Client;
 use thruput_sdk::{
-    CodeHash, ContractAddress, DeployNonce, FrameAction, FrameHandle, Named,
+    ContractHash, ContractAddress, DeployNonce, FrameAction, FrameHandle, Named,
     get_current_address,
 };
 
@@ -25,10 +25,10 @@ fn caller_test_rv32() {
 
     let env = thruput_sdk::TestEnvironment::no_cost();
 
-    let erc20_code = CodeHash::<ERC20Client>::new(
+    let erc20_code = ContractHash::<ERC20Client>::new(
         env.setup_create_contract(&erc20_contract),
     );
-    let caller_code = CodeHash::<CallerClient>::new(
+    let caller_code = ContractHash::<CallerClient>::new(
         env.setup_create_contract(&caller_contract),
     );
 
@@ -68,10 +68,10 @@ fn rv32_stack_usage_is_per_frame() {
     let caller_contract = thruput_sdk::load_rv32_contract(CALLER_PATH);
 
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let erc20_code = CodeHash::<ERC20Client>::new(
+    let erc20_code = ContractHash::<ERC20Client>::new(
         env.setup_create_contract(&erc20_contract),
     );
-    let caller_code = CodeHash::<CallerClient>::new(
+    let caller_code = ContractHash::<CallerClient>::new(
         env.setup_create_contract(&caller_contract),
     );
 
@@ -170,14 +170,14 @@ fn native_contract_frames_report_no_rv32_record() {
     let caller_contract = thruput_sdk::load_rv32_contract(CALLER_PATH);
 
     let env = thruput_sdk::TestEnvironment::no_cost();
-    let erc20_code = CodeHash::<ERC20Client>::new(
+    let erc20_code = ContractHash::<ERC20Client>::new(
         env.setup_create_contract(&erc20_contract),
     );
-    let caller_code = CodeHash::<CallerClient>::new(
+    let caller_code = ContractHash::<CallerClient>::new(
         env.setup_create_contract(&caller_contract),
     );
     // The caller contract again, running natively as a mock.
-    let mock_caller_code = CodeHash::<CallerClient>::of_mock(
+    let mock_caller_code = ContractHash::<CallerClient>::of_mock(
         &caller::register_mock_contract(&env),
     );
 

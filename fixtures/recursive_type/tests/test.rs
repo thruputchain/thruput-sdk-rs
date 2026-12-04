@@ -4,10 +4,10 @@ use thruput_sdk::*;
 static NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("RECURSIVE_TYPE_TEST"));
 
-fn setup() -> (TestEnvironmentHandle, CodeHash<Client>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<Client>) {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let test_contract = recursive_type::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&test_contract);
+    let code = ContractHash::of_mock(&test_contract);
     (env, code)
 }
 

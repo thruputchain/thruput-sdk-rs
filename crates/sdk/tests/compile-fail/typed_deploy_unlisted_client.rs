@@ -22,8 +22,8 @@ pub trait Other {
 fn main() {
     let hash = SHA256Hash::new([1; 32]);
     let nonce = DeployNonce::new(hash);
-    let token = CodeHash::<TokenClient>::new(hash);
-    let both = CodeHash::<(TokenClient, MetadataClient)>::new(hash);
+    let token = ContractHash::<TokenClient>::new(hash);
+    let both = ContractHash::<(TokenClient, MetadataClient)>::new(hash);
 
     let _ = MetadataClient::at(&token.deploy(&nonce));
     let _ = OtherClient::at(&both.deploy_address(&nonce));

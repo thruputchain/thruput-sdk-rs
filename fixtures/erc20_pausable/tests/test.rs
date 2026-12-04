@@ -26,7 +26,7 @@ const TOKEN_DECIMALS: u32 = 6;
 /// Deploy the contract and initialize it (with metadata) as `ADMIN`.
 fn deploy_and_init(env: &TestEnvironmentHandle) -> ContractAddress {
     let contract = erc20_pausable::register_mock_contract(env);
-    let code = CodeHash::<ERC20MetadataClient>::of_mock(&contract);
+    let code = ContractHash::<ERC20MetadataClient>::of_mock(&contract);
 
     let result = env.transact(|tx| {
         tx.call(&ADMIN).run(move || {
@@ -71,7 +71,7 @@ fn revoked_events(
 fn initialize_sets_metadata_and_roles() {
     let env = TestEnvironment::no_cost();
     let contract = erc20_pausable::register_mock_contract(&env);
-    let code = CodeHash::<(
+    let code = ContractHash::<(
         ERC20MetadataClient,
         ERC20Client,
         AccessControlClient,
@@ -324,7 +324,7 @@ fn supports_interface_reports_derived_claims() {
     let env = TestEnvironment::no_cost();
     let addr = deploy_and_init(&env);
     // A real contract that does not implement ERC-165.
-    let bare_code = CodeHash::<counter::CounterClient>::of_mock(
+    let bare_code = ContractHash::<counter::CounterClient>::of_mock(
         &counter::register_mock_contract(&env),
     );
 

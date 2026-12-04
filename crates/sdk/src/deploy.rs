@@ -1,12 +1,12 @@
 //! System functions: Contract deployment
 //!
-//! [`CodeHash::deploy`] is the typed form: it takes a [`DeployNonce`] and
+//! [`ContractHash::deploy`] is the typed form: it takes a [`DeployNonce`] and
 //! returns an [`Address`](crate::Address). The free functions here take and
 //! return the untyped hashes and address.
 
 mod typed;
 
-pub use typed::{CodeHash, DeployNonce};
+pub use typed::{ContractHash, DeployNonce};
 
 use crate::exn::syscall_throw;
 use crate::re_throw::OrSyscallThrow;
@@ -16,7 +16,7 @@ use core::mem::MaybeUninit;
 
 /// The address [`deploy_contract`] gives for `nonce` and `contract_hash` when
 /// the current contract calls it. Untyped form of
-/// [`CodeHash::deploy_address`].
+/// [`ContractHash::deploy_address`].
 pub fn get_deploy_address(
     nonce: &SHA256Hash,
     contract_hash: &SHA256Hash,
@@ -32,7 +32,7 @@ pub fn get_deploy_address(
 
 /// The address [`deploy_contract`] gives for `nonce` and `contract_hash` when
 /// `other_address` calls it. Untyped form of
-/// [`CodeHash::deploy_address_for`].
+/// [`ContractHash::deploy_address_for`].
 pub fn get_deploy_address_for_other(
     other_address: &ContractAddress,
     nonce: &SHA256Hash,
@@ -86,7 +86,7 @@ pub fn get_contract_hash_at(address: &ContractAddress) -> Option<SHA256Hash> {
 }
 
 /// Deploy the contract with code `contract_hash` from the current contract.
-/// Untyped form of [`CodeHash::deploy`].
+/// Untyped form of [`ContractHash::deploy`].
 ///
 /// Both arguments are a `&SHA256Hash`, so the compiler does not catch them
 /// swapped. Prefer the typed form.

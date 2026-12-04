@@ -1,4 +1,4 @@
-use thruput_sdk::{CodeHash, ContractClient, DeployNonce, Named};
+use thruput_sdk::{ContractHash, ContractClient, DeployNonce, Named};
 
 static NONCE: DeployNonce = DeployNonce::new(thruput_sdk::sha256_static!(
     "MULTI_IMPORTED_TRAITS_EXAMPLE_TEST_NONCE"
@@ -8,7 +8,7 @@ static NONCE: DeployNonce = DeployNonce::new(thruput_sdk::sha256_static!(
 fn package_registration_exposes_all_imported_interfaces() {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let contract = multi_imported_traits::register_mock_contract(&env);
-    let code = CodeHash::<(
+    let code = ContractHash::<(
         named_interface_callee::ExplicitNamedInterfaceClient,
         versioned_callee::VersionedCalleeClient,
     )>::of_mock(&contract);

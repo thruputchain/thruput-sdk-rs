@@ -8,8 +8,8 @@ static CALLER_NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("CALLER_TEST_NONCE"));
 
 pub fn caller_test_inner(
-    erc20_code: &CodeHash<ERC20Client>,
-    code: &CodeHash<CallerClient>,
+    erc20_code: &ContractHash<ERC20Client>,
+    code: &ContractHash<CallerClient>,
 ) {
     let erc20_addr = erc20_code.deploy(&ERC20_NONCE);
     let erc20_owner = get_current_address();
