@@ -12,7 +12,7 @@ use core::marker::PhantomData;
 /// client that reads the spec knows what the bytes hold.
 ///
 /// The bytes hold exactly one value of type `T` and nothing after it.
-/// [`decode`](Self::decode) rejects anything else.
+/// `decode` rejects anything else.
 ///
 /// `T` holds no auth token: a token's handle travels beside the call, not in
 /// its encoding, so a decoded token would have none. The contract build
@@ -35,7 +35,7 @@ pub struct Encoded<T> {
 
 impl<T> Encoded<T> {
     /// Bytes that hold a value of type `T`, without checking them.
-    /// [`decode`](Self::decode) checks them.
+    /// `decode` checks them.
     pub fn from_bytes(bytes: BytesM) -> Self {
         Self {
             bytes,
@@ -164,7 +164,7 @@ where
     const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
         thruput_contract_spec::ContractTypeInfo {
             ty: thruput_contract_spec::view::ContractTypeView::Encoded(
-                &T::INFO.ty,
+                T::INFO.ty.as_bytes_payload(),
             ),
         };
 
@@ -229,6 +229,11 @@ mod tests {
         );
         assert_eq!(
             type_ref::<Encoded<Opaque>>(),
+            ContractTypeView::Encoded(&ContractTypeView::Opaque)
+        );
+        // A type that is partly not known is not known.
+        assert_eq!(
+            type_ref::<Encoded<Vec<Opaque>>>(),
             ContractTypeView::Encoded(&ContractTypeView::Opaque)
         );
     }
