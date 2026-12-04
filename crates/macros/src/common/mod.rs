@@ -1,3 +1,4 @@
+pub mod assoc_types;
 pub mod client;
 pub mod config;
 pub mod contract;
