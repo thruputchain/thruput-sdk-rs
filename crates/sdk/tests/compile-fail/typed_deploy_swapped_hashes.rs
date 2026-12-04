@@ -13,7 +13,7 @@ pub trait Token {
 fn main() {
     let hash = SHA256Hash::new([1; 32]);
     let deployer = ContractAddress::new([2; 32]);
-    let code = CodeHash::<TokenClient>::new(hash);
+    let code = ContractHash::<TokenClient>::new(hash);
     let nonce = DeployNonce::new(hash);
 
     // A code hash where the nonce goes.

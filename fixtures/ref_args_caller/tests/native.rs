@@ -12,10 +12,10 @@ static CALLER_NONCE: DeployNonce =
 #[test]
 fn ref_args_caller_to_callee_native() {
     let env = TestEnvironment::no_cost();
-    let callee_code = CodeHash::<ref_args::RefArgsClient>::of_mock(
+    let callee_code = ContractHash::<ref_args::RefArgsClient>::of_mock(
         &ref_args::register_mock_contract(&env),
     );
-    let caller_code = CodeHash::<RefArgsCallerClient>::of_mock(
+    let caller_code = ContractHash::<RefArgsCallerClient>::of_mock(
         &ref_args_caller::register_mock_contract(&env),
     );
 

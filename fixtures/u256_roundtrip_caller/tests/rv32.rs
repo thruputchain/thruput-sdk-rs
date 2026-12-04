@@ -23,10 +23,10 @@ fn u256_roundtrips_guest_to_guest_rv32() {
     let caller = load_rv32_contract(CALLER_PATH);
 
     let env = TestEnvironment::no_cost();
-    let callee_code = CodeHash::<u256_roundtrip::U256RoundtripClient>::new(
+    let callee_code = ContractHash::<u256_roundtrip::U256RoundtripClient>::new(
         env.setup_create_contract(&callee),
     );
-    let caller_code = CodeHash::<U256RoundtripCallerClient>::new(
+    let caller_code = ContractHash::<U256RoundtripCallerClient>::new(
         env.setup_create_contract(&caller),
     );
 

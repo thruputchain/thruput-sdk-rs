@@ -24,10 +24,10 @@ fn both_versions_work_guest_to_guest_rv32() {
 
     let env = TestEnvironment::no_cost();
     let callee_code =
-        CodeHash::<(adder_v1::AdderClient, adder_v2::AdderClient)>::new(
+        ContractHash::<(adder_v1::AdderClient, adder_v2::AdderClient)>::new(
             env.setup_create_contract(&callee),
         );
-    let caller_code = CodeHash::<VersionedImplCallerClient>::new(
+    let caller_code = ContractHash::<VersionedImplCallerClient>::new(
         env.setup_create_contract(&caller),
     );
 

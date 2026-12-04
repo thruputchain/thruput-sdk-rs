@@ -25,7 +25,7 @@ fn classify(e: &CallError) -> &'static str {
     })
 }
 
-pub fn multi_throws_test(code: &CodeHash<MultiClient>) {
+pub fn multi_throws_test(code: &ContractHash<MultiClient>) {
     let client = code.deploy(&TEST_NONCE).client();
 
     // Test 1: Success path
@@ -96,7 +96,7 @@ pub fn multi_throws_test(code: &CodeHash<MultiClient>) {
 /// a type the payload cannot produce, so `match_exn!` sweeps it into `_`.
 /// `try_decode` is what tells the two apart, and this pins both halves —
 /// the fall-through and the report.
-pub fn multi_throws_test_undecodable(code: &CodeHash<MultiClient>) {
+pub fn multi_throws_test_undecodable(code: &ContractHash<MultiClient>) {
     let client = code.deploy(&TEST_NONCE).client();
 
     match client.try_throw_undecodable() {
@@ -124,7 +124,7 @@ pub fn multi_throws_test_undecodable(code: &CodeHash<MultiClient>) {
 }
 
 pub fn multi_throws_test_relay_preserves_payload(
-    code: &CodeHash<MultiClient>,
+    code: &ContractHash<MultiClient>,
 ) {
     let client = code.deploy(&TEST_NONCE).client();
     let addr2 = *code.deploy(&TEST_NONCE_2);
@@ -148,7 +148,7 @@ pub fn multi_throws_test_relay_preserves_payload(
 }
 
 pub fn multi_throws_test_relay_payload_readable_after_interleave(
-    code: &CodeHash<MultiClient>,
+    code: &ContractHash<MultiClient>,
 ) {
     let client = code.deploy(&TEST_NONCE).client();
     let addr2 = *code.deploy(&TEST_NONCE_2);
@@ -177,7 +177,7 @@ pub fn multi_throws_test_relay_payload_readable_after_interleave(
 }
 
 pub fn multi_throws_test_relay_undecodable_twice(
-    code: &CodeHash<MultiClient>,
+    code: &ContractHash<MultiClient>,
 ) {
     let client = code.deploy(&TEST_NONCE).client();
     let addr2 = *code.deploy(&TEST_NONCE_2);
@@ -208,7 +208,7 @@ pub fn multi_throws_test_relay_undecodable_twice(
 /// route as any other exception type, so the decode failure keeps it out of
 /// every typed arm.
 pub fn multi_throws_test_malicious_library_error(
-    code: &CodeHash<MultiClient>,
+    code: &ContractHash<MultiClient>,
 ) {
     let client = code.deploy(&TEST_NONCE).client();
 

@@ -12,10 +12,10 @@ fn native_exn_catch_mapped() {
     run(common::exn_catch_mapped_test);
 }
 
-fn run(test: fn(&CodeHash<exn_catch::ExnCatchClient>)) {
+fn run(test: fn(&ContractHash<exn_catch::ExnCatchClient>)) {
     let env = thruput_sdk::TestEnvironment::default();
     let test_contract = exn_catch::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&test_contract);
+    let code = ContractHash::of_mock(&test_contract);
 
     env.transact(|tx| {
         tx.call(&ContractAddress::named("test"))

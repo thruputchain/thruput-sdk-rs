@@ -6,7 +6,7 @@ use ristretto_msm::RistrettoMsmClient;
 use thruput_sdk::*;
 
 pub fn run(
-    code: &CodeHash<RistrettoMsmClient>,
+    code: &ContractHash<RistrettoMsmClient>,
     check: fn(&RistrettoMsmClient),
 ) {
     let nonce = DeployNonce::new(sha256_static!("ristretto-msm"));

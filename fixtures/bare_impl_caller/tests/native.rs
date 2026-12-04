@@ -1,4 +1,4 @@
-use thruput_sdk::{CodeHash, DeployNonce, Named};
+use thruput_sdk::{ContractHash, DeployNonce, Named};
 
 static CALLEE_NONCE: DeployNonce = DeployNonce::new(
     thruput_sdk::sha256_static!("BARE_IMPL_CALLEE_EXAMPLE_TEST_NONCE"),
@@ -13,13 +13,13 @@ fn cross_call_uses_self_type_as_default_interface_name() {
 
     let callee_contract = bare_impl_callee::register_mock_contract(&env);
     let callee_code =
-        CodeHash::<bare_impl_callee::BareImplCalleeClient>::of_mock(
+        ContractHash::<bare_impl_callee::BareImplCalleeClient>::of_mock(
             &callee_contract,
         );
 
     let caller_contract = bare_impl_caller::register_mock_contract(&env);
     let caller_code =
-        CodeHash::<bare_impl_caller::BareImplCallerClient>::of_mock(
+        ContractHash::<bare_impl_caller::BareImplCallerClient>::of_mock(
             &caller_contract,
         );
 

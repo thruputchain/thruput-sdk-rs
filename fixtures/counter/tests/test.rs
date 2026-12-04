@@ -4,10 +4,10 @@ use thruput_sdk::*;
 static COUNTER_NONCE: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("COUNTER_TEST_NONCE"));
 
-fn setup() -> (TestEnvironmentHandle, CodeHash<CounterClient>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<CounterClient>) {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let test_contract = counter::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&test_contract);
+    let code = ContractHash::of_mock(&test_contract);
     (env, code)
 }
 

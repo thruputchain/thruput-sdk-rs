@@ -12,7 +12,7 @@ fn with_client(
     body: impl FnOnce(RefArgsClient) + std::panic::UnwindSafe + 'static,
 ) {
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<RefArgsClient>::of_mock(
+    let code = ContractHash::<RefArgsClient>::of_mock(
         &ref_args::register_mock_contract(&env),
     );
 

@@ -14,10 +14,10 @@ static NONCE_B: DeployNonce =
     DeployNonce::new(thruput_sdk::sha256_static!("STORAGE_ERRORS_NONCE_B"));
 
 /// Register the mock contract and pre-deploy at CONTRACT_ADDR.
-fn setup() -> (TestEnvironmentHandle, CodeHash<StorageErrorClient>) {
+fn setup() -> (TestEnvironmentHandle, ContractHash<StorageErrorClient>) {
     let env = thruput_sdk::TestEnvironment::no_cost();
     let contract = storage_errors::register_mock_contract(&env);
-    let code = CodeHash::of_mock(&contract);
+    let code = ContractHash::of_mock(&contract);
     contract.deploy_contract_to(&CONTRACT_ADDR);
     (env, code)
 }

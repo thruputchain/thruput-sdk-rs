@@ -119,7 +119,7 @@ where
         DeployNonce::new(SHA256Hash::new(hash_to_array!("CLIENT_TEST_NONCE")));
 
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<C>::of_mock(&register(&env));
+    let code = ContractHash::<C>::of_mock(&register(&env));
 
     env.transact(|tx| {
         let caller = <ContractAddress as Named>::named("client_test");
@@ -133,7 +133,7 @@ where
 }
 
 mod contract_test_guest {
-    use crate::CodeHash;
+    use crate::ContractHash;
     use alloc::boxed::Box;
     use core::error::Error;
 
@@ -146,7 +146,7 @@ mod contract_test_guest {
         /// test, which is registered and not yet deployed.
         fn run(
             &self,
-            code: &CodeHash<Self::Client>,
+            code: &ContractHash<Self::Client>,
         ) -> Result<(), Box<dyn Error>>;
     }
 }
@@ -222,7 +222,7 @@ where
     let contract_hash = env.setup_create_contract(&contract);
 
     let mut handler = guest_test_handler(&env, move || -> () {
-        test.run(CodeHash::from_ref(&contract_hash))
+        test.run(ContractHash::from_ref(&contract_hash))
             .unwrap_or_else(|e| panic!("run method failed: {}", e));
     });
 

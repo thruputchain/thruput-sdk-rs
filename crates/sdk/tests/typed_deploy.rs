@@ -1,4 +1,4 @@
-//! `CodeHash<C>` and `DeployNonce` stand in for a `SHA256Hash` everywhere one
+//! `ContractHash<C>` and `DeployNonce` stand in for a `SHA256Hash` everywhere one
 //! is stored or passed, encode identically, and deploy to an `Address<C>`.
 
 #![allow(unexpected_cfgs)]
@@ -33,7 +33,7 @@ impl Metadata for Drop {
 #[contract_type]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
-    pub drop_code: CodeHash<DropClient>,
+    pub drop_code: ContractHash<DropClient>,
     pub salt: DeployNonce,
     pub fee: u32,
 }
@@ -50,7 +50,7 @@ pub struct UntypedConfig {
 #[derive(Event, Clone, Debug)]
 pub struct Created {
     #[topic]
-    pub code: CodeHash<DropClient>,
+    pub code: ContractHash<DropClient>,
     #[topic]
     pub nonce: DeployNonce,
     pub drop: Address<DropClient>,
@@ -61,10 +61,10 @@ const DOMAIN: u32 = 0x4452_4f50;
 #[thruput_sdk::storage]
 pub struct Factory {
     config: Value<Config>,
-    code: Value<CodeHash<DropClient>>,
-    both: Value<CodeHash<(DropClient, MetadataClient)>>,
+    code: Value<ContractHash<DropClient>>,
+    both: Value<ContractHash<(DropClient, MetadataClient)>>,
     created: Map<DeployNonce, Value<Address<DropClient>>>,
-    fees: Map<CodeHash<DropClient>, Value<u32>>,
+    fees: Map<ContractHash<DropClient>, Value<u32>>,
 }
 
 impl Factory {
@@ -82,7 +82,10 @@ impl Factory {
         self.config.set(&config);
     }
 
-    pub fn set_both(&mut self, both: &CodeHash<(DropClient, MetadataClient)>) {
+    pub fn set_both(
+        &mut self,
+        both: &ContractHash<(DropClient, MetadataClient)>,
+    ) {
         self.both.set(both);
     }
 
@@ -90,14 +93,14 @@ impl Factory {
         self.config.get()
     }
 
-    pub fn code(&self) -> CodeHash<DropClient> {
+    pub fn code(&self) -> ContractHash<DropClient> {
         self.code.get()
     }
 
     /// Reads the entry through the untyped hash: a typed key is the same
     /// storage key.
     pub fn fee(&self, code: &SHA256Hash) -> u32 {
-        self.fees.at(CodeHash::from_ref(code)).get()
+        self.fees.at(ContractHash::from_ref(code)).get()
     }
 
     pub fn count(&self, salts: &[DeployNonce]) -> u32 {
@@ -149,10 +152,11 @@ fn drop_mock(contract: &mut MockContract) {
 /// registered but not deployed.
 fn run_as(
     caller: ContractAddress,
-    body: impl FnOnce(CodeHash<DropClient>) + std::panic::UnwindSafe + 'static,
+    body: impl FnOnce(ContractHash<DropClient>) + std::panic::UnwindSafe + 'static,
 ) {
     let env = TestEnvironment::no_cost();
-    let code = CodeHash::<DropClient>::of_mock(&env.register_mock(drop_mock));
+    let code =
+        ContractHash::<DropClient>::of_mock(&env.register_mock(drop_mock));
     env.register_mock(Factory::__mock)
         .deploy_contract_to(&FACTORY);
     env.transact(|tx| tx.call(&caller).run(move || body(code)))
@@ -160,14 +164,14 @@ fn run_as(
 }
 
 fn run(
-    body: impl FnOnce(CodeHash<DropClient>) + std::panic::UnwindSafe + 'static,
+    body: impl FnOnce(ContractHash<DropClient>) + std::panic::UnwindSafe + 'static,
 ) {
     run_as(CALLER, body);
 }
 
 #[test]
 fn encode_as_a_hash() {
-    let code = CodeHash::<DropClient>::new(HASH);
+    let code = ContractHash::<DropClient>::new(HASH);
     assert_eq!(cxs::encode(&code).unwrap(), cxs::encode(&HASH).unwrap());
     assert_eq!(
         cxs::encode(&SALT).unwrap(),
@@ -189,10 +193,13 @@ fn encode_as_a_hash() {
     assert_eq!(cxs::decode::<Config>(&bytes).unwrap(), config);
 
     let max = <SHA256Hash as cxs::ConstMaxSize>::MAX_SIZE;
-    assert_eq!(<CodeHash<DropClient> as cxs::ConstMaxSize>::MAX_SIZE, max);
+    assert_eq!(
+        <ContractHash<DropClient> as cxs::ConstMaxSize>::MAX_SIZE,
+        max
+    );
     assert_eq!(<DeployNonce as cxs::ConstMaxSize>::MAX_SIZE, max);
     assert_eq!(
-        core::mem::size_of::<CodeHash<(DropClient, MetadataClient)>>(),
+        core::mem::size_of::<ContractHash<(DropClient, MetadataClient)>>(),
         core::mem::size_of::<SHA256Hash>()
     );
 }
@@ -200,13 +207,16 @@ fn encode_as_a_hash() {
 #[test]
 fn have_the_spec_type_of_a_hash() {
     let hash = <SHA256Hash as ContractTypeRefSpec>::INFO.ty;
-    assert_eq!(<CodeHash<DropClient> as ContractTypeRefSpec>::INFO.ty, hash);
+    assert_eq!(
+        <ContractHash<DropClient> as ContractTypeRefSpec>::INFO.ty,
+        hash
+    );
     assert_eq!(<DeployNonce as ContractTypeRefSpec>::INFO.ty, hash);
 }
 
 #[test]
 fn have_the_topic_of_a_hash() {
-    let code = CodeHash::<DropClient>::new(HASH);
+    let code = ContractHash::<DropClient>::new(HASH);
     assert_eq!(
         Topic::from(code.into_topic()),
         Topic::from(HASH.into_topic()),
@@ -219,15 +229,15 @@ fn have_the_topic_of_a_hash() {
 
 #[test]
 fn convert_and_compare_with_a_hash() {
-    let code = CodeHash::<DropClient>::new(HASH);
+    let code = ContractHash::<DropClient>::new(HASH);
     assert_eq!(code, HASH);
     assert_eq!(HASH, code);
     assert_eq!(code.as_hash(), &HASH);
     assert_eq!(SHA256Hash::from(code), HASH);
-    assert_eq!(CodeHash::<DropClient>::from_ref(&HASH), &code);
+    assert_eq!(ContractHash::<DropClient>::from_ref(&HASH), &code);
     assert_eq!(code.cast::<FactoryClient>().into_hash(), HASH);
     assert_eq!(format!("{code:?}"), format!("{HASH:?}"));
-    assert_eq!(CodeHash::<DropClient>::default(), SHA256Hash::default());
+    assert_eq!(ContractHash::<DropClient>::default(), SHA256Hash::default());
 
     let nonce = DeployNonce::new(HASH);
     assert_eq!(nonce, HASH);
