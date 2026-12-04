@@ -13,7 +13,7 @@ categories = ["cryptography::cryptocurrencies", "development-tools::testing"]
 description = "Generate cross-language test vectors for Thruput SDK types"
 
 [dependencies]
-xdrs = { workspace = true, features = ["derive", "alloc", "int128"] }
+xdrs = { workspace = true, features = ["derive", "alloc"] }
 thruput-xdr = { workspace = true, features = ["std", "xdrs"] }
 thruput-contract-spec = { workspace = true }
 thruput-macros = { workspace = true }
