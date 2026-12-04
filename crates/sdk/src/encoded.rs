@@ -18,6 +18,10 @@ use core::marker::PhantomData;
 /// its encoding, so a decoded token would have none. The contract build
 /// rejects a signature with a token inside `Encoded`.
 ///
+/// Reading an `Encoded<T>` from the wire, and decoding it, need the
+/// `alloc-api` feature: the bytes are read into an owned buffer. Writing one
+/// does not, so a contract without an allocator can still send one.
+///
 /// ```ignore
 /// let body: Encoded<WalletRequest> = Encoded::new(&request)?;
 /// let request: WalletRequest = body.decode()?;
@@ -61,6 +65,7 @@ impl<T: WriteXDR> Encoded<T> {
     }
 }
 
+#[cfg(feature = "alloc-api")]
 impl<T: ReadXDROwned> Encoded<T> {
     /// The value. Fails unless the bytes hold exactly one value of type `T`.
     pub fn decode(&self) -> ReadResult<T> {
@@ -103,6 +108,7 @@ impl<T> WriteXDR for Encoded<T> {
     }
 }
 
+#[cfg(feature = "alloc-api")]
 impl<'r, T> ReadXDR<'r> for Encoded<T> {
     #[inline]
     fn read_xdr<R: Reader<'r>>(r: &mut R) -> ReadResult<Self> {
@@ -135,10 +141,12 @@ impl<T> crate::ReceiveAuthHandles for Encoded<T> {
 impl<T> crate::call::OwnedRefArg for Encoded<T> {}
 
 /// Bytes, so the preimage is the value itself, as for `BytesM`.
+#[cfg(feature = "alloc-api")]
 impl<T> crate::mintable::MintableType for Encoded<T> {
     type Preimage = Self;
 }
 
+#[cfg(feature = "alloc-api")]
 impl<T> crate::Mintable for Encoded<T> {
     fn mint_into_parent(
         preimage: Self,
