@@ -1,0 +1,11 @@
+error: a #[contract] trait's associated type cannot have a default: each implementation chooses it
+ --> tests/compile-fail/contract_trait_assoc_type_rules.rs:9:18
+  |
+9 |     type Asset = u32;
+  |                  ^^^
+
+error: a #[contract] trait's associated type cannot be conditional: the interface's spec is the same in every build
+  --> tests/compile-fail/contract_trait_assoc_type_rules.rs:16:5
+   |
+16 |     #[cfg(feature = "a")]
+   |     ^^^^^^^^^^^^^^^^^^^^^
