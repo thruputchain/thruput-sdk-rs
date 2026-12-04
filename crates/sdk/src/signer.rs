@@ -284,8 +284,7 @@ impl thruput_contract_spec::ContractTypeRefSpec for Opaque {
 
 /// A `Signed<T>` consumes no calldata bytes (the handle arrives out of
 /// band); its spec node is `SignedToken` carrying `T`'s type as the token's
-/// payload type (`Opaque` for `Signed<Opaque>`, or for any payload that
-/// contains `Opaque`), so spec-driven encoders
+/// payload type (`Opaque` for `Signed<Opaque>`), so spec-driven encoders
 /// neither reserve calldata bytes for it nor lose the payload's type.
 impl<T> thruput_contract_spec::ContractTypeRefSpec for Signed<T>
 where
@@ -294,7 +293,7 @@ where
     const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
         thruput_contract_spec::ContractTypeInfo {
             ty: thruput_contract_spec::view::ContractTypeView::SignedToken(
-                T::INFO.ty.as_bytes_payload(),
+                &T::INFO.ty,
             ),
         };
 
@@ -572,14 +571,9 @@ mod tests {
             type_ref::<Signed<u64>>(),
             ContractTypeView::SignedToken(&ContractTypeView::U64)
         );
-        // An erased payload's type is `Opaque`, and so is one that is
-        // partly not known.
+        // An erased payload's type is `Opaque`.
         assert_eq!(
             type_ref::<Signed<Opaque>>(),
-            ContractTypeView::SignedToken(&ContractTypeView::Opaque)
-        );
-        assert_eq!(
-            type_ref::<Signed<Option<Opaque>>>(),
             ContractTypeView::SignedToken(&ContractTypeView::Opaque)
         );
         // Nested tokens spec recursively.
