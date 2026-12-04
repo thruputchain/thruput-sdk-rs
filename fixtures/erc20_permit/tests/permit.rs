@@ -22,14 +22,14 @@ use erc20_permit::{
     DeleteAllowanceGrant, DeleteAllowanceRequest, ERC20Client, ERC20Error,
     ERC20PermitClient, ERC20PermitError, PermitGrant, PermitRequest,
 };
-use thruput_domain_separator::SignedOp as SignedOpPreimage;
-use thruput_signed_op_if::{Operation, SignedOpClient, SignedOpError};
 use permit_wallet::{PermitWalletClient, WalletRequest};
+use thruput_domain_separator::SignedOp as SignedOpPreimage;
 use thruput_sdk::signer::Signed;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::xdr::BytesM;
 use thruput_sdk::*;
+use thruput_signed_op_if::{Operation, SignedOpClient, SignedOpError};
 
 const ALICE_SEED: [u8; 32] = [0x11; 32];
 const MALLORY_SEED: [u8; 32] = [0x22; 32];
@@ -112,7 +112,8 @@ fn setup() -> thruput_sdk::TestEnvironmentHandle {
 /// place the syscall answers.
 fn current_height(env: &thruput_sdk::TestEnvironmentHandle) -> BlockHeight {
     let result = env.transact(|tx| {
-        tx.call(&token_address()).run(thruput_sdk::block::get_block_height)
+        tx.call(&token_address())
+            .run(thruput_sdk::block::get_block_height)
     });
     result.assert_success();
     result.assert_return_as::<BlockHeight>()
@@ -130,7 +131,7 @@ fn sign(
     nonce: u64,
     expiry: BlockHeight,
     body: &WalletRequest,
-) -> (Operation, Ed25519Signature) {
+) -> (Operation<WalletRequest>, Ed25519Signature) {
     let key = SigningKey::from_bytes(seed);
     let preimage = SignedOpPreimage {
         network: thruput_sdk::test_network_hash(),
@@ -147,7 +148,7 @@ fn sign(
     let op = Operation {
         block_expiry_height: expiry,
         nonce,
-        body: BytesM(thruput_sdk::xdr::cxs::encode(body).expect("encoding the body")),
+        body: Encoded::new(body).expect("encoding the body"),
     };
     (op, Ed25519Signature::from(key.sign(&preimage).to_bytes()))
 }
@@ -175,7 +176,9 @@ fn clear_request() -> WalletRequest {
 /// Rebuilt rather than cloned where a test needs it twice: ed25519 signing is
 /// deterministic and the preimage is identical, so a second call with the
 /// same expiry yields the same bytes a submitter would have kept a copy of.
-fn alice_permit_until(expiry: BlockHeight) -> (Operation, Ed25519Signature) {
+fn alice_permit_until(
+    expiry: BlockHeight,
+) -> (Operation<WalletRequest>, Ed25519Signature) {
     sign(
         &ALICE_SEED,
         &wallet_address(),
@@ -188,7 +191,7 @@ fn alice_permit_until(expiry: BlockHeight) -> (Operation, Ed25519Signature) {
 /// Alice's standard permit, valid for `HORIZON` more blocks.
 fn alice_permit(
     env: &thruput_sdk::TestEnvironmentHandle,
-) -> (Operation, Ed25519Signature) {
+) -> (Operation<WalletRequest>, Ed25519Signature) {
     alice_permit_until(current_height(env) + HORIZON)
 }
 
@@ -198,11 +201,11 @@ fn alice_permit(
 /// `T` is only what the submitter claims the grant is: the wallet returns it
 /// untyped, and the token contract decodes the payload when it consumes it.
 fn mint_grant<T: thruput_sdk::mintable::MintableType>(
-    op: Operation,
+    op: Operation<WalletRequest>,
     signature: &Ed25519Signature,
 ) -> Signed<T> {
     SignedOpClient::new(&wallet_address())
-        .execute_signed_op(op, signature)
+        .execute_signed_op(op.into_opaque(), signature)
         .assume()
 }
 
@@ -211,7 +214,7 @@ fn mint_grant<T: thruput_sdk::mintable::MintableType>(
 /// frame.
 fn submit_permit(
     env: &thruput_sdk::TestEnvironmentHandle,
-    op: Operation,
+    op: Operation<WalletRequest>,
     signature: Ed25519Signature,
 ) -> thruput_sdk::TransactResult {
     env.transact(|tx| {
@@ -235,7 +238,7 @@ macro_rules! assert_wallet_refuses {
         $env.transact(|tx| {
             tx.call(&spender()).run(move || {
                 let result = SignedOpClient::new(&wallet_address())
-                    .try_execute_signed_op(op, &signature);
+                    .try_execute_signed_op(op.into_opaque(), &signature);
                 assert_eq!(result.unwrap_err().try_as(), Some($expected));
             })
         })
@@ -243,7 +246,10 @@ macro_rules! assert_wallet_refuses {
     }};
 }
 
-fn balance_of(env: &thruput_sdk::TestEnvironmentHandle, who: ContractAddress) -> i128 {
+fn balance_of(
+    env: &thruput_sdk::TestEnvironmentHandle,
+    who: ContractAddress,
+) -> i128 {
     let result = env.transact(|tx| {
         tx.call(&admin()).run(move || {
             ERC20Client::new(&token_address()).get_balance_of(&who)
@@ -480,8 +486,10 @@ fn a_tampered_body_is_refused() {
     let (mut op, signature) = alice_permit(&env);
     // Raise the amount on the wire. The body is covered by the preimage, so
     // the signature no longer matches what the wallet re-derives.
-    let last = op.body.0.len() - 1;
-    op.body.0[last] ^= 0x01;
+    let mut bytes = op.body.into_bytes();
+    let last = bytes.len() - 1;
+    bytes.0[last] ^= 0x01;
+    op.body = Encoded::from_bytes(bytes);
 
     assert_wallet_refuses!(
         &env,
@@ -593,7 +601,7 @@ fn submit_signed<F>(
     redeem: F,
 ) -> thruput_sdk::TransactResult
 where
-    F: FnOnce(Operation, Ed25519Signature) + std::panic::UnwindSafe + 'static,
+    F: FnOnce(Operation<WalletRequest>, Ed25519Signature) + std::panic::UnwindSafe + 'static,
 {
     let (op, signature) = sign(
         &ALICE_SEED,
@@ -784,7 +792,7 @@ fn a_clear_conflicts_with_an_increase_in_the_same_block() {
 
 fn submit_transfer(
     env: &thruput_sdk::TestEnvironmentHandle,
-    op: Operation,
+    op: Operation<WalletRequest>,
     signature: Ed25519Signature,
     amount: i128,
 ) -> thruput_sdk::TransactResult {
@@ -881,9 +889,9 @@ fn a_transfer_signed_for_another_network_is_refused() {
     let expiry = current_height(&env) + HORIZON;
     let (op, _) = alice_permit_until(expiry.clone());
     let preimage = SignedOpPreimage {
-        network: thruput_sdk::types::NetworkHash::new(thruput_sdk::types::SHA256Hash::new(
-            [0; 32],
-        )),
+        network: thruput_sdk::types::NetworkHash::new(
+            thruput_sdk::types::SHA256Hash::new([0; 32]),
+        ),
         verifying_contract: wallet_address(),
         uniquifier: Uniquifier {
             block_expiry_height: expiry,
