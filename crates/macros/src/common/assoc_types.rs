@@ -8,15 +8,16 @@
 //! any position.
 //!
 //! The trait's own spec (`export_interface_spec!`) and its client know no
-//! implementation, so they use `Opaque` for every associated type. `Opaque`
-//! has no value encoding, so the client compiles only where each associated
-//! type sits inside `Encoded<..>` or `Signed<..>`, which are bytes on the
-//! wire: a caller that knows no implementation can always call the
-//! interface. A token or `Encoded` whose inner type is partly `Opaque`
-//! records its inner type as `Opaque` (`ContractTypeView::as_bytes_payload`).
+//! implementation, so they use `Opaque` for every associated type. Both must
+//! still be valid with `Opaque` in place: the client must compile (a value
+//! that cannot be sent fails with `CallArg`'s or `CallReturn`'s message),
+//! and the spec must follow the format's rules for `Opaque`, which spec-tool
+//! checks when the interface is built. In practice, an associated type sits
+//! directly inside `Signed<..>` or `Encoded<..>`, or is a type argument that
+//! lands there, as in `Operation<Self::Request>`.
 //!
-//! For the same reason, a signature names `Self` only through the trait's
-//! own associated types: anything else about `Self`, such as a supertrait's
+//! A signature names `Self` only as `Self::X`, for one of the trait's own
+//! associated types. Anything else about `Self`, such as a supertrait's
 //! associated type, is known only to an implementation.
 
 use syn::fold::Fold;
@@ -70,16 +71,13 @@ fn reject_other_self_types(
     assoc_types: &[syn::Ident],
 ) -> Result<()> {
     struct Find<'a> {
-        trait_ident: &'a syn::Ident,
         assoc_types: &'a [syn::Ident],
         found: Option<syn::Type>,
     }
 
     impl<'ast> Visit<'ast> for Find<'_> {
         fn visit_type(&mut self, ty: &'ast syn::Type) {
-            if self.found.is_some()
-                || is_assoc_type(ty, self.trait_ident, self.assoc_types)
-            {
+            if self.found.is_some() || is_assoc_type(ty, self.assoc_types) {
                 return;
             }
             if names_self(ty) {
@@ -91,7 +89,6 @@ fn reject_other_self_types(
     }
 
     let mut find = Find {
-        trait_ident: &item.ident,
         assoc_types,
         found: None,
     };
@@ -110,9 +107,9 @@ fn reject_other_self_types(
     match find.found {
         Some(ty) => Err(syn::Error::new_spanned(
             ty,
-            "a #[contract] trait's signature can name `Self` only through \
-             its own associated types, as `Self::X`: its client and its own \
-             spec know no implementation",
+            "a #[contract] trait's signature can name `Self` only as \
+             `Self::X`, for one of its own associated types: its client and \
+             its own spec know no implementation",
         )),
         None => Ok(()),
     }
@@ -155,13 +152,12 @@ pub fn with_opaque(
     assoc_types: &[syn::Ident],
 ) -> syn::ItemTrait {
     struct Erase<'a> {
-        trait_ident: &'a syn::Ident,
         assoc_types: &'a [syn::Ident],
     }
 
     impl Fold for Erase<'_> {
         fn fold_type(&mut self, ty: syn::Type) -> syn::Type {
-            if is_assoc_type(&ty, self.trait_ident, self.assoc_types) {
+            if is_assoc_type(&ty, self.assoc_types) {
                 // Keep the span, so an error about `Opaque` points at the
                 // associated type in the trait.
                 let span = syn::spanned::Spanned::span(&ty);
@@ -174,10 +170,7 @@ pub fn with_opaque(
     if assoc_types.is_empty() {
         return item.clone();
     }
-    let mut erase = Erase {
-        trait_ident: &item.ident,
-        assoc_types,
-    };
+    let mut erase = Erase { assoc_types };
     let mut item = item.clone();
     for trait_item in &mut item.items {
         if let syn::TraitItem::Fn(method) = trait_item {
@@ -187,39 +180,20 @@ pub fn with_opaque(
     item
 }
 
-/// Whether `ty` is one of this trait's associated types: `Self::X`, or
-/// `<Self as Trait>::X` where `Trait` is this trait.
-fn is_assoc_type(
-    ty: &syn::Type,
-    trait_ident: &syn::Ident,
-    assoc_types: &[syn::Ident],
-) -> bool {
+/// Whether `ty` is `Self::X` for one of this trait's associated types.
+/// A qualified path such as `<Self as Trait>::X` is not accepted: whether it
+/// names this trait's type cannot be told reliably from the path alone.
+fn is_assoc_type(ty: &syn::Type, assoc_types: &[syn::Ident]) -> bool {
     let syn::Type::Path(path) = ty else {
         return false;
     };
-    let last = match &path.qself {
-        Some(qself) => {
-            // `<Self as Trait>::X` is the path `Trait::X`, with the trait as
-            // the segment before `qself.position`.
-            let names_this_trait = qself.position > 0
-                && path.path.segments[qself.position - 1].ident
-                    == *trait_ident;
-            if !names_self(ty) || !names_this_trait {
-                return false;
-            }
-            path.path.segments.last()
-        }
-        None => {
-            let segments = &path.path.segments;
-            if segments.len() != 2 || segments[0].ident != "Self" {
-                return false;
-            }
-            segments.last()
-        }
-    };
-    last.is_some_and(|segment| {
-        segment.arguments.is_none() && assoc_types.contains(&segment.ident)
-    })
+    let segments = &path.path.segments;
+    path.qself.is_none()
+        && segments.len() == 2
+        && segments[0].ident == "Self"
+        && segments[0].arguments.is_none()
+        && segments[1].arguments.is_none()
+        && assoc_types.contains(&segments[1].ident)
 }
 
 #[cfg(test)]
@@ -236,7 +210,7 @@ mod tests {
                     &mut self,
                     op: Operation<Self::Request>,
                     signature: &Signature,
-                ) -> Signed<<Self as SignedOp>::Grant>;
+                ) -> Signed<Self::Grant>;
             }
         }
     }
