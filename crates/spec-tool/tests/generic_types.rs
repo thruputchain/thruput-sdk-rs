@@ -256,6 +256,7 @@ const OPAQUE: &str =
 const ANY_OF: &str = "`AnyOf` appears only as a token's payload type";
 const ANY_OF_SIZE: &str = "`AnyOf` has two or more members";
 const ANY_OF_TWICE: &str = "`AnyOf` lists a member twice";
+const TOKEN_IN_ENCODED: &str = "`Encoded` cannot hold an auth token: a token's handle is not part of its encoding";
 
 fn undeclared(param: &str) -> String {
     format!(
@@ -342,6 +343,18 @@ fn rejected_specs() {
         ("any_of twice", token(any_of([U32, U64, U32])), ANY_OF_TWICE),
         ("nested any_of", token(any_of([Bool, u32_u64()])), ANY_OF),
         ("any_of with opaque", token(any_of([U32, Opaque])), OPAQUE),
+        // A token's handle is not in its encoding.
+        ("token in Encoded", encoded(token(U64)), TOKEN_IN_ENCODED),
+        (
+            "token in Encoded, through a def",
+            encoded(instance("Auth", [U64])),
+            TOKEN_IN_ENCODED,
+        ),
+        (
+            "token in Encoded, through an arg",
+            instance("Env", [token(U64)]),
+            &inside("Env<Signed(u64)>", TOKEN_IN_ENCODED),
+        ),
         // Generic instances: positions are checked after substitution.
         ("Box<Opaque>", instance("Box", [Opaque]), &box_opaque),
         (

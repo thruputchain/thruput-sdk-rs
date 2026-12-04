@@ -11,6 +11,8 @@
 //!   type: neither has a value encoding.
 //! - `AnyOf` has two or more members, none listed twice, none `AnyOf` or
 //!   `Opaque`.
+//! - `Encoded`'s inner type reaches no auth token: a token's handle travels
+//!   beside the call, not in its encoding, so it would not survive.
 //!
 //! Positions are checked after substitution: `Envelope<Opaque>` is valid
 //! when `Envelope<T>` uses `T` only inside `Encoded`. So each instance of a
@@ -173,6 +175,17 @@ impl<'a> Checker<'a> {
                 }
             }
             ContractType::Encoded { encoded_inner } => {
+                if crate::type_reaches_auth_token(
+                    encoded_inner,
+                    &self.defs,
+                    &mut BTreeSet::new(),
+                ) {
+                    return Err(invalid(
+                        "`Encoded` cannot hold an auth token: a token's \
+                         handle is not part of its encoding"
+                            .to_string(),
+                    ));
+                }
                 self.check(encoded_inner, Position::EncodedInner, params)?;
             }
             ContractType::SignedToken {
