@@ -537,6 +537,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "generic_types"
+version = "0.4.0"
+dependencies = [
+ "generic_types",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "genesis_deployer"
 version = "0.4.0"
 dependencies = [
