@@ -8,6 +8,7 @@ use core::marker::PhantomData;
 use core::ops::Deref;
 
 use super::{ContractClient, RefArg, RefArgElement};
+use crate::CodeHash;
 use crate::collect_auth_handles::{AuthHandleBuf, CollectAuthHandles};
 use crate::event::{IntoTopic, TopicSrc};
 use crate::mintable::{ChildNodeBuf, Mintable, MintableType};
@@ -99,6 +100,27 @@ impl<C> Address<C> {
         C: Provides<D, I>,
     {
         Address::new(self.address)
+    }
+
+    /// The code hash of the contract deployed at this address, or `None` if
+    /// nothing is deployed at it.
+    ///
+    /// Compare it with a trusted [`CodeHash`] to check what an address runs
+    /// before calling it, which the address type alone does not:
+    ///
+    /// ```ignore
+    /// if pool.code_hash() != Some(config.pool_code) {
+    ///     throw(UntrustedPool);
+    /// }
+    /// ```
+    ///
+    /// The code hash is typed by this address's client, and like the address
+    /// type, that records an expectation and checks nothing. See
+    /// [`get_contract_hash_at`](crate::get_contract_hash_at) for what counts
+    /// as deployed.
+    #[inline]
+    pub fn code_hash(&self) -> Option<CodeHash<C>> {
+        crate::get_contract_hash_at(&self.address).map(CodeHash::new)
     }
 }
 
