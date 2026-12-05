@@ -39,11 +39,13 @@ pub enum Page<T> {
     Items(Vec<T>) = 1,
 }
 
-/// Parameters named like the encoding derives' own (`R`, `F`, `W`) compile.
+/// Parameters with the names the encoding derives once used for their own
+/// (`F`, `W`, `R`) compile.
 #[contract_type]
-pub struct Pair<L, R> {
-    pub left: L,
-    pub right: R,
+pub struct Trio<F, W, R> {
+    pub f: F,
+    pub w: W,
+    pub r: R,
 }
 
 /// A type that is not generic, holding generic ones: it must still be a

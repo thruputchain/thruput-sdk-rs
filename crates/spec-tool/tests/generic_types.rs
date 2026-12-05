@@ -494,10 +494,15 @@ fn checking_instances_that_outgrow_the_spec_stops() {
             .unwrap(),
         events: vec_m([]),
     };
-    assert!(matches!(
+    // Not wrapped in the context of each instance it was found in, which
+    // would print an argument that has grown with every one.
+    assert_eq!(
         check_spec_types(&spec),
-        Err(SpecToolError::InvalidType(detail)) if detail.contains("more than")
-    ));
+        Err(SpecToolError::InvalidType(
+            "checking the spec's types takes more than 1000000 steps"
+                .to_owned()
+        ))
+    );
 }
 
 #[test]

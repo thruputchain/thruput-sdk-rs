@@ -162,18 +162,21 @@ pub(crate) fn check_types(
     Ok(())
 }
 
-/// The most types the check visits. A type argument is copied into each
+/// The most steps the check takes. A type argument is copied into each
 /// place its parameter appears, so an instance can be much larger than the
 /// spec that declares it, and a spec read from chain is untrusted. A real
-/// spec visits far fewer.
-const MAX_CHECK_VISITS: usize = 1_000_000;
+/// spec takes far fewer.
+const MAX_CHECK_STEPS: usize = 1_000_000;
 
 struct Checker<'a> {
     defs: BTreeMap<&'a ContractSpecId, &'a ContractTypeDef>,
     /// Instances of generic types already checked with their arguments.
     checked: BTreeSet<ContractNamedType>,
-    /// Visits left before the check gives up.
-    visits: usize,
+    /// Definitions an `Encoded` check has walked. None reaches an auth token
+    /// through its own fields: a walk that found one failed the check.
+    token_free: BTreeSet<ContractSpecId>,
+    /// Steps left before the check gives up.
+    steps: usize,
 }
 
 fn invalid(detail: String) -> SpecToolError {
@@ -186,10 +189,11 @@ impl<'a> Checker<'a> {
             .iter()
             .filter_map(|def| def_name(def).map(|name| (name, def)))
             .collect();
-        let checker = Self {
+        let mut checker = Self {
             defs,
             checked: BTreeSet::new(),
-            visits: MAX_CHECK_VISITS,
+            token_free: BTreeSet::new(),
+            steps: MAX_CHECK_STEPS,
         };
         for def in type_defs {
             checker.reject_self_reference(def)?;
@@ -233,12 +237,7 @@ impl<'a> Checker<'a> {
         position: Position,
         params: &[ContractSpecString],
     ) -> Result<(), SpecToolError> {
-        self.visits = self.visits.checked_sub(1).ok_or_else(|| {
-            invalid(format!(
-                "checking the spec's types takes more than \
-                 {MAX_CHECK_VISITS} steps"
-            ))
-        })?;
+        self.step()?;
         match ty {
             ContractType::Opaque => {
                 if !matches!(
@@ -285,7 +284,7 @@ impl<'a> Checker<'a> {
                 if crate::type_reaches_auth_token(
                     encoded_inner,
                     &self.defs,
-                    &mut BTreeSet::new(),
+                    &mut self.token_free,
                 ) {
                     return Err(invalid(
                         "`Encoded` cannot hold an auth token: a token's \
@@ -366,23 +365,27 @@ impl<'a> Checker<'a> {
         }
         for ty in def_field_types(def) {
             let ty = substitute(ty, def_params, &named.args);
-            self.check(&ty, Position::Value, &[]).map_err(
-                |err| match err {
-                    SpecToolError::InvalidType(detail) => invalid(format!(
-                        "in {}: {detail}",
-                        instance_display(named)
-                    )),
+            if let Err(err) = self.check(&ty, Position::Value, &[]) {
+                // Running out of steps is about the whole spec, not this
+                // instance, so it is not wrapped in each instance it is in.
+                return Err(match err {
+                    SpecToolError::InvalidType(detail) if self.steps > 0 => {
+                        invalid(format!(
+                            "in {}: {detail}",
+                            instance_display(named)
+                        ))
+                    }
                     other => other,
-                },
-            )?;
+                });
+            }
         }
         Ok(())
     }
 
     /// Rejects a generic definition that reaches itself.
     fn reject_self_reference(
-        &self,
-        def: &ContractTypeDef,
+        &mut self,
+        def: &'a ContractTypeDef,
     ) -> Result<(), SpecToolError> {
         let Some(name) = def_name(def) else {
             return Ok(());
@@ -393,6 +396,7 @@ impl<'a> Checker<'a> {
         let mut visited = BTreeSet::new();
         let mut pending: Vec<&ContractType> = def_field_types(def).collect();
         while let Some(ty) = pending.pop() {
+            self.step()?;
             for referenced in named_types_in(ty) {
                 if &referenced.name == name {
                     return Err(invalid(format!(
@@ -407,6 +411,17 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Takes one step, or fails once the check has taken too many.
+    fn step(&mut self) -> Result<(), SpecToolError> {
+        self.steps = self.steps.checked_sub(1).ok_or_else(|| {
+            invalid(format!(
+                "checking the spec's types takes more than \
+                 {MAX_CHECK_STEPS} steps"
+            ))
+        })?;
         Ok(())
     }
 }
