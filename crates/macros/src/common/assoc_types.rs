@@ -115,22 +115,39 @@ fn reject_other_self_types(
     }
 }
 
-/// Whether `ty` is `Self` or a path through it.
+/// Whether `ty` is `Self`, a path through it, or a qualified path whose
+/// `<.. as Trait>` part names `Self` anywhere, as `<Self::X as Trait>::Y`
+/// does: an implementation's associated type projected through a trait.
 fn names_self(ty: &syn::Type) -> bool {
     let syn::Type::Path(path) = ty else {
         return false;
     };
     match &path.qself {
-        Some(qself) => matches!(
-            &*qself.ty,
-            syn::Type::Path(inner) if inner.qself.is_none() && inner.path.is_ident("Self")
-        ),
+        Some(qself) => mentions_self(&qself.ty),
         None => path
             .path
             .segments
             .first()
             .is_some_and(|segment| segment.ident == "Self"),
     }
+}
+
+/// Whether any path in `ty` is, or starts with, `Self`.
+fn mentions_self(ty: &syn::Type) -> bool {
+    struct Find(bool);
+
+    impl<'ast> Visit<'ast> for Find {
+        fn visit_path(&mut self, path: &'ast syn::Path) {
+            if path.segments.first().is_some_and(|s| s.ident == "Self") {
+                self.0 = true;
+            }
+            syn::visit::visit_path(self, path);
+        }
+    }
+
+    let mut find = Find(false);
+    find.visit_type(ty);
+    find.0
 }
 
 /// Bounds each associated type by `ContractTypeRefSpec`, which the trait's
@@ -167,9 +184,6 @@ pub fn with_opaque(
         }
     }
 
-    if assoc_types.is_empty() {
-        return item.clone();
-    }
     let mut erase = Erase { assoc_types };
     let mut item = item.clone();
     for trait_item in &mut item.items {
