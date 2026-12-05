@@ -42,7 +42,10 @@ use xdrs::VecM;
 mod thruput_xdr_types;
 
 /// Implemented by `#[contract_type]` types to provide their spec type definition.
-pub trait ContractTypeSpec {
+///
+/// A type with a definition also has a name and a reference, so a
+/// `T: ContractTypeSpec` bound reaches `T::NAME` and `T::INFO` too.
+pub trait ContractTypeSpec: ContractTypeRefSpec + ContractTypeName {
     /// The type's definition (struct, enum, or union) as a const view.
     const TYPE_DEF: view::ContractTypeDefView<'static>;
 }

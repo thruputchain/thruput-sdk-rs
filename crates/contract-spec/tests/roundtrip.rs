@@ -7,13 +7,13 @@ use thruput_contract_spec::{
     ContractSpecIdView, ContractSpecInterface, ContractSpecInterfaceView,
     ContractSpecMethod, ContractSpecMethodView, ContractSpecString,
     ContractSpecView, ContractStructDefView, ContractType, ContractTypeDef,
-    ContractTypeDefView, ContractTypeInfo, ContractTypeRefSpec,
-    ContractTypeSpec, ContractTypeView, ContractUnionCase,
-    ContractUnionCaseType, ContractUnionCaseTypeView, ContractUnionCaseView,
-    ContractUnionDef, ContractUnionDefView, ContractVectorType,
-    ContractVectorTypeView, SpecFragment, SpecFragmentView,
-    SpecInterfaceFragment, SpecInterfaceFragmentView, SpecMethodFragment,
-    SpecMethodFragmentView,
+    ContractTypeDefView, ContractTypeInfo, ContractTypeName,
+    ContractTypeRefSpec, ContractTypeSpec, ContractTypeView,
+    ContractUnionCase, ContractUnionCaseType, ContractUnionCaseTypeView,
+    ContractUnionCaseView, ContractUnionDef, ContractUnionDefView,
+    ContractVectorType, ContractVectorTypeView, SpecFragment,
+    SpecFragmentView, SpecInterfaceFragment, SpecInterfaceFragmentView,
+    SpecMethodFragment, SpecMethodFragmentView,
 };
 use xdrs::cxs::{decode, encode};
 use xdrs::txs;
@@ -759,10 +759,14 @@ fn signed_token_view_matches_owned_wire_encoding() {
 fn contract_type_spec_helpers_are_derived_from_type_def() {
     struct Payload;
 
+    impl ContractTypeName for Payload {
+        const NAME: ContractSpecIdView<'static> = idv("Payload");
+    }
+
     impl ContractTypeSpec for Payload {
         const TYPE_DEF: ContractTypeDefView<'static> =
             ContractTypeDefView::Struct(ContractStructDefView {
-                name: idv("Payload"),
+                name: <Self as ContractTypeName>::NAME,
                 fields: &[ContractFieldView {
                     name: "count",
                     ty: ContractTypeView::U32,
@@ -787,6 +791,16 @@ fn contract_type_spec_helpers_are_derived_from_type_def() {
     assert_eq!(
         thruput_contract_spec::type_ref::<Payload>(),
         Payload::TYPE_DEF.type_ref()
+    );
+
+    // The supertraits make `NAME` and `INFO` reachable from this bound alone.
+    fn name_and_ref<T: ContractTypeSpec>()
+    -> (ContractSpecIdView<'static>, ContractTypeView<'static>) {
+        (T::NAME, T::INFO.ty)
+    }
+    assert_eq!(
+        name_and_ref::<Payload>(),
+        (Payload::TYPE_DEF.symbol(), Payload::TYPE_DEF.type_ref())
     );
 }
 
