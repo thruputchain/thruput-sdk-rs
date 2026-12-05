@@ -793,8 +793,7 @@ fn contract_type_spec_helpers_are_derived_from_type_def() {
         Payload::TYPE_DEF.type_ref()
     );
 
-    // `ContractTypeSpec` alone reaches the name and the reference: both are
-    // supertraits.
+    // The supertraits make `NAME` and `INFO` reachable from this bound alone.
     fn name_and_ref<T: ContractTypeSpec>()
     -> (ContractSpecIdView<'static>, ContractTypeView<'static>) {
         (T::NAME, T::INFO.ty)

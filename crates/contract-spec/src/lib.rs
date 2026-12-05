@@ -43,15 +43,8 @@ mod thruput_xdr_types;
 
 /// Implemented by `#[contract_type]` types to provide their spec type definition.
 ///
-/// A type with a definition is also a type a signature can name, by the id
-/// its definition carries. So [`ContractTypeRefSpec`] and [`ContractTypeName`]
-/// are supertraits, and a `T: ContractTypeSpec` bound also reaches `T::INFO`
-/// and `T::NAME`. The converse does not hold: primitives and collections have
-/// a reference but no definition of their own.
-///
-/// `#[derive(ContractTypeSpec)]` emits all three impls. A hand-written impl
-/// must keep them consistent: `TYPE_DEF`'s name is `NAME`, and `INFO` is the
-/// `Named` reference to it.
+/// A type with a definition also has a name and a reference, so a
+/// `T: ContractTypeSpec` bound reaches `T::NAME` and `T::INFO` too.
 pub trait ContractTypeSpec: ContractTypeRefSpec + ContractTypeName {
     /// The type's definition (struct, enum, or union) as a const view.
     const TYPE_DEF: view::ContractTypeDefView<'static>;
