@@ -51,16 +51,20 @@ fn check_enum_discriminants(
 /// `version` is the item's declared identity version, or `None` for the
 /// crate's. `#[contract_exception(version = "...")]` pins one to hold its
 /// selector still across releases, and the id has to be pinned with it.
+///
+/// A generic type has one id, whatever its type arguments are.
 fn contract_type_name_impl(
     krate: &syn::Path,
     ident: &syn::Ident,
+    generics: &syn::Generics,
     name: Option<&str>,
     version: Option<&str>,
 ) -> proc_macro2::TokenStream {
     let declared = name.map_or_else(|| ident.to_string(), str::to_string);
     let id = common::spec_id::spec_id_tokens(krate, &declared, version);
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     quote! {
-        impl #krate::__contract_spec::ContractTypeName for #ident {
+        impl #impl_generics #krate::__contract_spec::ContractTypeName for #ident #ty_generics #where_clause {
             const NAME: #krate::__contract_spec::ContractSpecIdView<'static> = #id;
         }
     }
@@ -422,6 +426,23 @@ pub fn derive_event(input: TokenStream) -> TokenStream {
 /// `name = "..."` renames the type in the spec: it replaces the final segment
 /// of the type's spec id, and may not contain `::` (the module path is always
 /// the one the type is declared in).
+///
+/// A type may be generic over type parameters, with no bounds or defaults:
+///
+/// ```ignore
+/// #[contract_type]
+/// pub struct Envelope<T> {
+///     pub nonce: u64,
+///     pub body: Encoded<T>,
+/// }
+/// ```
+///
+/// The spec has one definition of the type, with its parameters, and each use
+/// passes its arguments: `Envelope<Request>`, or `Envelope<Opaque>` for a
+/// caller that does not know the body's type. Every impl bounds the field
+/// types that use a parameter, not the parameter itself, so `Envelope<Opaque>`
+/// encodes: its `Encoded<Opaque>` field is bytes. A generic type cannot refer
+/// to itself, and an enum without fields cannot be generic.
 #[proc_macro_attribute]
 pub fn contract_type(
     attr_args: TokenStream,

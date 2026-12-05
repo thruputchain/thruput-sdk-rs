@@ -1,0 +1,36 @@
+error: a contract type's type parameter takes no bounds or default; the impls bound the field types that use it
+ --> tests/compile-fail/contract_type_generic_params.rs:9:20
+  |
+9 | pub struct Bounded<T: Clone> {
+  |                    ^^^^^^^^
+
+error: a contract type's type parameter takes no bounds or default; the impls bound the field types that use it
+  --> tests/compile-fail/contract_type_generic_params.rs:14:22
+   |
+14 | pub struct Defaulted<T = u32> {
+   |                      ^^^^^^^
+
+error: a contract type takes no where clause; the impls bound the field types that use a type parameter
+  --> tests/compile-fail/contract_type_generic_params.rs:20:1
+   |
+20 | / where
+21 | |     T: Clone,
+   | |_____________^
+
+error: a contract type takes type parameters only, not lifetime or const parameters
+  --> tests/compile-fail/contract_type_generic_params.rs:27:21
+   |
+27 | pub struct Borrowed<'a> {
+   |                     ^^
+
+error: a contract type takes type parameters only, not lifetime or const parameters
+  --> tests/compile-fail/contract_type_generic_params.rs:32:18
+   |
+32 | pub struct Fixed<const N: usize> {
+   |                  ^^^^^^^^^^^^^^
+
+error: a contract type's type parameter takes no bounds or default; the impls bound the field types that use it
+  --> tests/compile-fail/contract_type_generic_params.rs:37:17
+   |
+37 | pub enum Either<L: Clone, R> {
+   |                 ^^^^^^^^

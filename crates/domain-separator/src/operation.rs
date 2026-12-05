@@ -8,7 +8,7 @@
 
 use alloc::vec::Vec;
 
-use thruput_contract_spec::ContractTypeSpec;
+use thruput_contract_spec::{ContractTypeRefSpec, ContractTypeSpec};
 use thruput_xdr::transaction::Uniquifier;
 use thruput_xdr::types::{ContractAddress, NetworkHash};
 use xdrs::{WriteResult, WriteXDR, Writer, WriterUnchecked};
@@ -21,7 +21,7 @@ use crate::SIGNED_OP;
 ///
 /// ```text
 /// cxs(DomainSeparator("SignedOp")) || network || verifying_contract
-///     || cxs(T::TYPE_DEF) || cxs(uniquifier) || cxs(body)
+///     || cxs(T::TYPE_DEF) || cxs(T::INFO.ty) || cxs(uniquifier) || cxs(body)
 /// ```
 ///
 /// where `cxs(uniquifier)` is `cxs(block_expiry_height) || cxs(nonce)`, the
@@ -35,7 +35,10 @@ use crate::SIGNED_OP;
 /// `Revoke { id: u64 }` encode identically, and a `Signed<_>` auth-token field
 /// encodes to nothing at all. `#[contract_type]` already emits the type's
 /// definition as a const, so it goes into the preimage as-is: adding or
-/// renaming a field of `T` retires every old signature.
+/// renaming a field of `T` retires every old signature. `T::INFO.ty` is the
+/// reference to `T`, with its type arguments: every instance of a generic
+/// type shares one definition, so without the arguments a signature for
+/// `Request<A>` would verify as `Request<B>`.
 ///
 /// The result is signed directly, like `transaction_signature_preimage`;
 /// ed25519 does its own hashing.
@@ -52,7 +55,9 @@ pub struct SignedOp<'a, T: ?Sized> {
     pub body: &'a T,
 }
 
-impl<T: WriteXDR + ContractTypeSpec + ?Sized> SignedOp<'_, T> {
+impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized>
+    SignedOp<'_, T>
+{
     /// The bytes a signature covers: `cxs(SIGNED_OP) || cxs(self)`.
     pub fn preimage(&self) -> WriteResult<Vec<u8>> {
         SIGNED_OP.preimage(self)
@@ -61,11 +66,14 @@ impl<T: WriteXDR + ContractTypeSpec + ?Sized> SignedOp<'_, T> {
 
 // Hand-written for the same reason as `AuthTokenPreimage` in the SDK: the
 // derive does not synthesize bounds for `T`.
-impl<T: WriteXDR + ContractTypeSpec + ?Sized> WriteXDR for SignedOp<'_, T> {
+impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized> WriteXDR
+    for SignedOp<'_, T>
+{
     fn write_xdr<F, W: Writer<F>>(&self, w: &mut W) -> WriteResult<()> {
         self.network.write_xdr(w)?;
         self.verifying_contract.write_xdr(w)?;
         T::TYPE_DEF.write_xdr(w)?;
+        T::INFO.ty.write_xdr(w)?;
         self.uniquifier.write_xdr(w)?;
         self.body.write_xdr(w)
     }
@@ -76,6 +84,7 @@ impl<T: WriteXDR + ContractTypeSpec + ?Sized> WriteXDR for SignedOp<'_, T> {
             self.network.write_xdr_unchecked(w);
             self.verifying_contract.write_xdr_unchecked(w);
             T::TYPE_DEF.write_xdr_unchecked(w);
+            T::INFO.ty.write_xdr_unchecked(w);
             self.uniquifier.write_xdr_unchecked(w);
             self.body.write_xdr_unchecked(w);
         }
@@ -164,6 +173,8 @@ mod tests {
         expected.extend_from_slice(&[0x03; 32]);
         expected
             .extend_from_slice(&xdrs::cxs::encode(&Grant::TYPE_DEF).unwrap());
+        expected
+            .extend_from_slice(&xdrs::cxs::encode(&Grant::INFO.ty).unwrap());
         expected.extend_from_slice(
             &xdrs::cxs::encode(&BlockHeight::new(1_000)).unwrap(),
         );
@@ -186,6 +197,42 @@ mod tests {
         assert_ne!(
             op(&grant).preimage().unwrap(),
             op(&revoke).preimage().unwrap()
+        );
+    }
+
+    /// Every instance of a generic type shares one definition; the type
+    /// arguments still separate their messages.
+    #[derive(WriteXDR, DeriveContractTypeSpec)]
+    #[contract_type_spec(crate = "crate::__sdk_paths")]
+    #[xdr(bound(write = "T: WriteXDR"))]
+    struct Wrapped<T> {
+        value: T,
+    }
+    impl<T> ContractTypeName for Wrapped<T> {
+        const NAME: ContractSpecIdView<'static> = fixture_id("Wrapped");
+    }
+
+    #[test]
+    fn type_arguments_separate_instances_of_a_generic_type() {
+        let as_grant = Wrapped {
+            value: Grant { amount: 9 },
+        };
+        let as_revoke = Wrapped {
+            value: Revoke { id: 9 },
+        };
+        assert_eq!(
+            Wrapped::<Grant>::TYPE_DEF,
+            Wrapped::<Revoke>::TYPE_DEF,
+            "test is meaningless unless the instances share a definition"
+        );
+        assert_eq!(
+            xdrs::cxs::encode(&as_grant).unwrap(),
+            xdrs::cxs::encode(&as_revoke).unwrap(),
+            "test is meaningless unless the values encode identically"
+        );
+        assert_ne!(
+            op(&as_grant).preimage().unwrap(),
+            op(&as_revoke).preimage().unwrap()
         );
     }
 

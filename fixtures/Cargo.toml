@@ -16,6 +16,7 @@ members = [
     "erc20_raw_storage",
     "erc20_low_level",
     "exceptions",
+    "generic_types",
     "genesis_deployer",
     "hasher",
     "signed_op_wallet",

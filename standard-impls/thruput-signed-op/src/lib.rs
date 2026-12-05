@@ -63,7 +63,7 @@
 
 pub use thruput_signed_op_if::*;
 
-use thruput_contract_spec::ContractTypeSpec;
+use thruput_contract_spec::{ContractTypeRefSpec, ContractTypeSpec};
 use thruput_domain_separator::SignedOp as SignedOpPreimage;
 use thruput_sdk::exn::NoneIfMissing;
 use thruput_sdk::storage::{Deletable, Map, Value};
@@ -89,7 +89,7 @@ pub fn verify_signed_op<T>(
     key: &Ed25519PublicKey,
 ) -> T
 where
-    T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec,
+    T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec + ContractTypeRefSpec,
 {
     check_expiry(op);
     decode_and_verify(op, signature, key)
@@ -112,7 +112,7 @@ fn decode_and_verify<T>(
     key: &Ed25519PublicKey,
 ) -> T
 where
-    T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec,
+    T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec + ContractTypeRefSpec,
 {
     let body: T = match thruput_sdk::xdr::cxs::decode(op.body.0.as_slice()) {
         Ok(body) => body,
@@ -172,7 +172,10 @@ impl SignedOpReplayCache {
         key: &Ed25519PublicKey,
     ) -> T
     where
-        T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec,
+        T: WriteXDR
+            + for<'r> ReadXDR<'r>
+            + ContractTypeSpec
+            + ContractTypeRefSpec,
     {
         check_expiry(op);
         let uniquifier = op.uniquifier();

@@ -194,6 +194,7 @@ mod auth_claim;
 mod collect_auth_handles;
 mod contract_op;
 mod deploy;
+mod encoded;
 mod hash;
 mod hasher;
 mod hex;
@@ -220,6 +221,7 @@ pub use hex::*;
 pub use invoke_config::*;
 pub use log::*;
 // Explicit: a glob would republish #[doc(hidden)] mintable internals.
+pub use encoded::Encoded;
 pub use mintable::{AuthTokenPreimage, Mintable, MintableType};
 pub use re_throw::*;
 pub use receive_auth_handles::*;
