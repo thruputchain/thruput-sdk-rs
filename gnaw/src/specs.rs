@@ -219,6 +219,8 @@ pub static SPECS: &[Spec] = &[
                 r#""return_type":\{"kind":"signed_token","payload":\{"kind":"named","name":\{[^}]*"declared":"Allowance"\}\}\}"#,
             ),
             HasId("GrantRequest"),
+            // Reached only through the impl's `Grant`, inside `Allowance`.
+            HasId("Source"),
         ],
     },
     // One of several grant types: the token's payload is an `AnyOf`, its

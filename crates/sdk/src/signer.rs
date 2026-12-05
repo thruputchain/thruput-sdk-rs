@@ -72,6 +72,16 @@ impl<T> Signed<T> {
     pub fn handle(&self) -> u32 {
         self.handle
     }
+
+    /// This token with its payload type erased, with the same handle: what a
+    /// client that knows no implementation takes, such as a `#[contract]`
+    /// trait's client where the trait names an associated type.
+    pub fn into_opaque(self) -> Signed<Opaque> {
+        Signed {
+            handle: self.handle,
+            _phantom: PhantomData,
+        }
+    }
 }
 
 /// A type a token's payload can have: a mintable type, or one of several
@@ -87,18 +97,6 @@ impl Signed<Opaque> {
     /// type a token holds is for the caller to know; the consuming contract
     /// checks the payload.
     pub fn assume<T: TokenPayload>(self) -> Signed<T> {
-        Signed {
-            handle: self.handle,
-            _phantom: PhantomData,
-        }
-    }
-}
-
-impl<T> Signed<T> {
-    /// This token with its payload type erased, with the same handle: what a
-    /// client that knows no implementation takes, such as a `#[contract]`
-    /// trait's client where the trait names an associated type.
-    pub fn into_opaque(self) -> Signed<Opaque> {
         Signed {
             handle: self.handle,
             _phantom: PhantomData,
@@ -310,7 +308,8 @@ impl thruput_contract_spec::ContractTypeRefSpec for Opaque {
 /// token a method returns when it mints one of several grant types.
 ///
 /// The spec records `Signed<AnyOf<(A, B)>>` as a token whose payload type is
-/// `AnyOf(A, B)`. Convert a typed token into it with [`Signed::into_any_of`],
+/// `AnyOf(A, B)`. Its members are a set: the final spec lists them sorted,
+/// whatever order the tuple gives. Convert a typed token into it with [`Signed::into_any_of`],
 /// and back with [`Signed::narrow`]; both check membership at compile time.
 /// It has two to eight members.
 ///
@@ -746,7 +745,8 @@ mod tests {
                 &ContractTypeView::U32
             ))
         );
-        // One of several payload types is `AnyOf`, in declaration order.
+        // One of several payload types is `AnyOf`. The view keeps the
+        // tuple's order; spec-tool sorts the members in the final spec.
         assert_eq!(
             type_ref::<Signed<AnyOf<(u64, u32)>>>(),
             ContractTypeView::SignedToken(&ContractTypeView::AnyOf(&[
