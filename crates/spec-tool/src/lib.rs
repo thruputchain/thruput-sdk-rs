@@ -721,6 +721,14 @@ fn canonicalize_spec_inner(
     })
 }
 
+/// Checks a finished spec's types against the format's rules for generic
+/// types and the `Encoded`, `Opaque`, `AnyOf` and `TypeParam` kinds.
+/// [`canonicalize_spec`] applies the same check to the spec it builds; call
+/// this for a spec read from an artifact or from chain.
+pub fn check_spec_types(spec: &ContractSpec) -> Result<(), SpecToolError> {
+    generics::check_types(&spec.interfaces, &spec.type_defs, &spec.events)
+}
+
 /// Serializes a [`ContractSpec`] to a JSON string using the serde-derived
 /// representation.  The output is guaranteed to round-trip through
 /// [`parse_spec_json`].

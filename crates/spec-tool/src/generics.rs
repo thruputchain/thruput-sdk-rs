@@ -162,10 +162,18 @@ pub(crate) fn check_types(
     Ok(())
 }
 
+/// The most types the check visits. A type argument is copied into each
+/// place its parameter appears, so an instance can be much larger than the
+/// spec that declares it, and a spec read from chain is untrusted. A real
+/// spec visits far fewer.
+const MAX_CHECK_VISITS: usize = 1_000_000;
+
 struct Checker<'a> {
     defs: BTreeMap<&'a ContractSpecId, &'a ContractTypeDef>,
     /// Instances of generic types already checked with their arguments.
     checked: BTreeSet<ContractNamedType>,
+    /// Visits left before the check gives up.
+    visits: usize,
 }
 
 fn invalid(detail: String) -> SpecToolError {
@@ -181,6 +189,7 @@ impl<'a> Checker<'a> {
         let checker = Self {
             defs,
             checked: BTreeSet::new(),
+            visits: MAX_CHECK_VISITS,
         };
         for def in type_defs {
             checker.reject_self_reference(def)?;
@@ -224,6 +233,12 @@ impl<'a> Checker<'a> {
         position: Position,
         params: &[ContractSpecString],
     ) -> Result<(), SpecToolError> {
+        self.visits = self.visits.checked_sub(1).ok_or_else(|| {
+            invalid(format!(
+                "checking the spec's types takes more than \
+                 {MAX_CHECK_VISITS} steps"
+            ))
+        })?;
         match ty {
             ContractType::Opaque => {
                 if !matches!(
