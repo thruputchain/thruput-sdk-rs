@@ -340,9 +340,8 @@ impl<'a> Checker<'a> {
         named: &ContractNamedType,
         params: &[ContractSpecString],
     ) -> Result<(), SpecToolError> {
-        // A missing definition is `resolve_reachable_type_defs`'s error.
         let Some(def) = self.defs.get(&named.name).copied() else {
-            return Ok(());
+            return Err(SpecToolError::MissingTypeDef(named.name.to_string()));
         };
         let def_params = type_params(def);
         if named.args.len() != def_params.len() {

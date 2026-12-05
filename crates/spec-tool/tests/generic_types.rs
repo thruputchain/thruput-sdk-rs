@@ -446,6 +446,18 @@ fn accepted_specs() {
     }
 }
 
+/// A spec read from an artifact or chain was not built by canonicalization,
+/// so the check itself rejects a type it does not define.
+#[test]
+fn checking_a_spec_rejects_a_missing_def() {
+    let mut spec = canon(U32, Void).unwrap();
+    spec.interfaces.0[0].methods.0[0].return_type = named("Missing");
+    assert_eq!(
+        check_spec_types(&spec),
+        Err(SpecToolError::MissingTypeDef("c::Missing (c@0)".to_owned()))
+    );
+}
+
 /// `D{i}<T> { next: D{i+1}<(T, T)> }`: each step doubles the argument, so
 /// the instances grow far faster than the spec. A spec read from chain is
 /// untrusted, so the check stops.
