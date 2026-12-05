@@ -80,16 +80,6 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
                          in the #[contract] impl block instead",
                     ));
                 }
-                // An associated type would be spliced as `Self::Asset` into
-                // non-generic spec consts and the generated client, where
-                // it cannot resolve.
-                if let syn::TraitItem::Type(assoc) = trait_item {
-                    return Err(syn::Error::new_spanned(
-                        assoc,
-                        "associated types are not supported in #[contract] \
-                         traits",
-                    ));
-                }
                 // `#[contract]` defines this const itself (below); a
                 // user-written one would collide with it.
                 if let syn::TraitItem::Const(assoc) = trait_item
@@ -103,6 +93,14 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
                 }
             }
             let contract = ConfiguredContract::new(config.clone(), item);
+            // Associated types are chosen by each implementation. The trait's
+            // own spec and its client see each as `Opaque`; the per-impl
+            // consts below keep `Self::X`. See `common::assoc_types`.
+            let assoc_types = common::assoc_types::trait_assoc_types(item)?;
+            let opaque_item =
+                common::assoc_types::with_opaque(item, &assoc_types);
+            let opaque_contract =
+                ConfiguredContract::new(config.clone(), &opaque_item);
             exports::check_entrypoint_collisions(
                 contract.interface_name().as_deref(),
                 &contract.defaulted_interface_vers(),
@@ -138,6 +136,7 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
             });
 
             let mut stripped = item.strip_our_attributes();
+            common::assoc_types::add_spec_bounds(&mut stripped);
 
             let iface_name = config
                 .interface_name()
@@ -241,13 +240,18 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
             // artifact (mirroring __THRUPUT_IFACE_EVENTS), so an impl that
             // renames a parameter (e.g. `_factory`) cannot diverge the
             // canonical interface spec, and so impls of an external interface
-            // crate still emit a complete spec.
+            // crate still emit a complete spec. The const's default names
+            // `Self::X`, so each impl's copy records the types it chose.
             let method_views = contract
                 .methods_sorted()
                 .into_iter()
                 .map(|m| contract::method_spec_view_tokens(&m))
                 .collect::<Result<Vec<_>>>()?;
-            let method_views2 = method_views.clone();
+            let opaque_method_views = opaque_contract
+                .methods_sorted()
+                .into_iter()
+                .map(|m| contract::method_spec_view_tokens(&m))
+                .collect::<Result<Vec<_>>>()?;
             let method_anchor_lists = contract
                 .methods_sorted()
                 .into_iter()
@@ -300,7 +304,8 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
             // reachable for the same reason as the anchor const. A carrier
             // must emit the method fragments itself: they are no longer
             // emitted from the trait definition (see
-            // `generate_trait_raw_spec_fragments`).
+            // `generate_trait_raw_spec_fragments`). It knows no impl, so it
+            // records each associated type as `Opaque`.
             let methods_const_ident =
                 quote::format_ident!("__THRUPUT_IFACE_METHODS_{}", item.ident);
             out.extend(quote::quote! {
@@ -318,14 +323,15 @@ fn expand_contract(item: &syn::Item, config: &Config) -> Result<TokenStream2> {
                 #[allow(non_upper_case_globals)]
                 pub const #methods_const_ident:
                     &'static [::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
-                    &[#(#method_views2),*];
+                    &[#(#opaque_method_views),*];
             });
 
             // Generate client interface
-            out.extend(client::generate(item, config)?);
+            out.extend(client::generate(&opaque_item, config)?);
             out.extend(exports::generate_entrypoints(item, config)?);
             out.extend(spec_reg::generate_trait_raw_spec_fragments(
-                item, config,
+                &opaque_item,
+                config,
             )?);
 
             Ok(out)
@@ -636,19 +642,35 @@ mod tests {
     }
 
     #[test]
-    fn contract_rejects_trait_associated_types() {
-        // `type Asset;` would be spliced as `Self::Asset` into non-generic
-        // spec consts and the generated client — reject clearly instead.
+    fn trait_associated_types_are_per_impl_in_consts_and_opaque_outside() {
         let item: syn::Item = syn::parse_quote! {
             pub trait Vault {
                 type Asset;
-                fn ping(&self) -> u32;
+                fn issue(&mut self, body: Encoded<Self::Asset>) -> Signed<Self::Asset>;
             }
         };
-        let err = apply_with_config(&item, &parse_config(""))
-            .map(|t| t.to_string())
-            .unwrap_err();
-        assert!(err.to_string().contains("associated types"), "{err}");
+        let tokens = apply_with_config(&item, &parse_config(""))
+            .unwrap()
+            .to_string();
+        // The trait bounds the type, so its default consts can name it.
+        assert!(
+            tokens.contains(
+                "type Asset : :: thruput_sdk :: __contract_spec :: ContractTypeRefSpec ;"
+            ),
+            "{tokens}"
+        );
+        // The per-impl method const keeps `Self::Asset`.
+        assert!(
+            tokens.contains(
+                "< Signed < Self :: Asset > as :: thruput_sdk :: __contract_spec :: ContractTypeRefSpec >"
+            ),
+            "{tokens}"
+        );
+        // The module-level const and the client know no impl: `Opaque`.
+        assert!(
+            tokens.contains("Encoded < :: thruput_sdk :: signer :: Opaque >"),
+            "{tokens}"
+        );
     }
 
     #[test]

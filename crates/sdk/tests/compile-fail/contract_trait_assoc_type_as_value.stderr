@@ -1,0 +1,55 @@
+error[E0277]: `thruput_sdk::Opaque` cannot be a contract call argument: it has no value encoding
+  --> tests/compile-fail/contract_trait_assoc_type_as_value.rs:13:5
+   |
+13 |     fn deposit(&mut self, asset: Self::Asset);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a contract value
+   |
+   = help: the trait `WriteXDR` is not implemented for `thruput_sdk::Opaque`
+   = note: a `#[contract]` trait's client sees each associated type as `Opaque`, which has no value encoding: use an associated type only inside `Encoded<..>` or `Signed<..>`; a type of your own becomes a contract value with `#[contract_type]`
+   = help: the following other types implement trait `WriteXDR`:
+             &T
+             &mut T
+             ()
+             (T,)
+             (T0, T1)
+             (T0, T1, T2)
+             (T0, T1, T2, T3)
+             (T0, T1, T2, T3, T4)
+           and $N others
+   = note: required for `thruput_sdk::Opaque` to implement `thruput_sdk::call::CallArg`
+note: required by a bound in `thruput_sdk::call::try_call_raw_with`
+  --> src/call/calls.rs
+   |
+   | pub fn try_call_raw_with<ARGS, RET, X>(
+   |        ----------------- required by a bound in this function
+...
+   |     ARGS: super::CallArg,
+   |           ^^^^^^^^^^^^^^ required by this bound in `try_call_raw_with`
+
+error[E0277]: `thruput_sdk::Opaque` cannot be a contract call argument: it has no value encoding
+  --> tests/compile-fail/contract_trait_assoc_type_as_value.rs:13:5
+   |
+13 |     fn deposit(&mut self, asset: Self::Asset);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a contract value
+   |
+   = help: the trait `CollectAuthHandles` is not implemented for `thruput_sdk::Opaque`
+   = note: a `#[contract]` trait's client sees each associated type as `Opaque`, which has no value encoding: use an associated type only inside `Encoded<..>` or `Signed<..>`; a type of your own becomes a contract value with `#[contract_type]`
+   = help: the following other types implement trait `CollectAuthHandles`:
+             &T
+             ()
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A, B, C, D, E, F)
+             (A, B, C, D, E, F, G)
+           and $N others
+   = note: required for `thruput_sdk::Opaque` to implement `thruput_sdk::call::CallArg`
+note: required by a bound in `thruput_sdk::call::try_call_raw_with`
+  --> src/call/calls.rs
+   |
+   | pub fn try_call_raw_with<ARGS, RET, X>(
+   |        ----------------- required by a bound in this function
+...
+   |     ARGS: super::CallArg,
+   |           ^^^^^^^^^^^^^^ required by this bound in `try_call_raw_with`

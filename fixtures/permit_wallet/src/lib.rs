@@ -20,13 +20,13 @@ thruput_sdk::declare_mock_contract!();
 use thruput_erc20_permit_if::{
     DeleteAllowanceGrant, DeleteAllowanceRequest, PermitGrant, PermitRequest,
 };
-use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 use thruput_sdk::mintable::{AuthTokenPreimage, MintableType};
-use thruput_sdk::signer::{Opaque, Signed};
+use thruput_sdk::signer::{AnyOf, Signed};
 use thruput_sdk::storage::Value;
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
+use thruput_signed_op::{Operation, SignedOp, SignedOpReplayCache};
 
 /// What goes into a grant mint: `#[contract_type]` generates a preimage mirror
 /// of every mintable type, and these name them.
@@ -120,26 +120,34 @@ impl PermitWallet {
 
 #[contract]
 impl SignedOp for PermitWallet {
+    type Request = WalletRequest;
+    /// Each request mints one of these, so the spec lists both.
+    type Grant = AnyOf<(PermitGrant, DeleteAllowanceGrant)>;
+
     fn execute_signed_op(
         &mut self,
-        op: Operation,
+        op: Operation<WalletRequest>,
         signature: &Ed25519Signature,
-    ) -> Signed<Opaque> {
+    ) -> Signed<Self::Grant> {
         // Expiry, replay, body decode and signature under the current owner
         // key, then the pair is consumed. A refusal throws and reverts the
         // frame, consuming nothing: a permit signed by a former key fails
         // as InvalidSignature while that key is not the owner, and is
         // honored again if the key is rotated back.
-        let request: WalletRequest =
-            self.replay.consume(&op, signature, &self.owner.get());
+        let request = self.replay.consume(&op, signature, &self.owner.get());
+
+        // The submitter carries the token to the ERC20 in this same frame, so
+        // it need not outlive the current block.
+        let expiry = thruput_sdk::block::get_block_height();
 
         // `consumer` comes from the signed body, so the owner picks which
         // token may consume this grant. Taking it from `get_caller()` instead
         // would let whoever submits the operation point it at a different
         // ERC20 the owner also holds.
-        let node = match request {
+        match request {
             WalletRequest::Permit(request) => {
-                thruput_sdk::mintable::build_auth_token_node::<PermitGrant>(
+                thruput_sdk::signer::mint_auth_token::<PermitGrant>(
+                    expiry,
                     AuthTokenPreimage {
                         consumer: request.token,
                         data: PermitGrantPreimage {
@@ -148,9 +156,11 @@ impl SignedOp for PermitWallet {
                         },
                     },
                 )
+                .into_any_of()
             }
             WalletRequest::DeleteAllowance(request) => {
-                thruput_sdk::mintable::build_auth_token_node::<DeleteAllowanceGrant>(
+                thruput_sdk::signer::mint_auth_token::<DeleteAllowanceGrant>(
+                    expiry,
                     AuthTokenPreimage {
                         consumer: request.token,
                         data: DeleteAllowanceGrantPreimage {
@@ -158,14 +168,8 @@ impl SignedOp for PermitWallet {
                         },
                     },
                 )
+                .into_any_of()
             }
-        };
-
-        // The submitter carries the token to the ERC20 in this same frame, so
-        // it need not outlive the current block.
-        thruput_sdk::signer::mint_opaque_auth_token(
-            thruput_sdk::block::get_block_height(),
-            &thruput_sdk::mintable::encode_auth_token_node(&node),
-        )
+        }
     }
 }
