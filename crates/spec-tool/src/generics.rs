@@ -177,6 +177,8 @@ struct Checker<'a> {
     token_free: BTreeSet<ContractSpecId>,
     /// Steps left before the check gives up.
     steps: usize,
+    /// How many generic instances the check is inside.
+    nesting: usize,
 }
 
 fn invalid(detail: String) -> SpecToolError {
@@ -194,6 +196,7 @@ impl<'a> Checker<'a> {
             checked: BTreeSet::new(),
             token_free: BTreeSet::new(),
             steps: MAX_CHECK_STEPS,
+            nesting: 0,
         };
         for def in type_defs {
             checker.reject_self_reference(def)?;
@@ -363,23 +366,23 @@ impl<'a> Checker<'a> {
         {
             return Ok(());
         }
-        for ty in def_field_types(def) {
+        self.nesting += 1;
+        let result = def_field_types(def).try_for_each(|ty| {
             let ty = substitute(ty, def_params, &named.args);
-            if let Err(err) = self.check(&ty, Position::Value, &[]) {
-                // Running out of steps is about the whole spec, not this
-                // instance, so it is not wrapped in each instance it is in.
-                return Err(match err {
-                    SpecToolError::InvalidType(detail) if self.steps > 0 => {
-                        invalid(format!(
-                            "in {}: {detail}",
-                            instance_display(named)
-                        ))
-                    }
-                    other => other,
-                });
+            self.check(&ty, Position::Value, &[])
+        });
+        self.nesting -= 1;
+        // Only the outermost instance names itself in an error. Its arguments
+        // are written in the spec; an inner one's can be far larger.
+        match result {
+            Err(SpecToolError::InvalidType(detail)) if self.nesting == 0 => {
+                Err(invalid(format!(
+                    "in {}: {detail}",
+                    instance_display(named)
+                )))
             }
+            other => other,
         }
-        Ok(())
     }
 
     /// Rejects a generic definition that reaches itself.

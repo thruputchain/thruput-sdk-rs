@@ -308,7 +308,7 @@ fn assert_invalid(label: &str, result: Canonical, detail: &str) {
 #[test]
 fn rejected_specs() {
     let box_opaque = inside("Box<Opaque>", OPAQUE);
-    let wrap_opaque = inside("Wrap<Opaque>", &box_opaque);
+    let wrap_opaque = inside("Wrap<Opaque>", OPAQUE);
     let maybe_opaque = inside("Maybe<Opaque>", OPAQUE);
     let u32_u64 = || any_of([U32, U64]);
     let cases: &[(&str, ContractType, &str)] = &[
@@ -458,21 +458,25 @@ fn checking_a_spec_rejects_a_missing_def() {
     );
 }
 
-/// `D{i}<T> { next: D{i+1}<(T, T)> }`: each step doubles the argument, so
-/// the instances grow far faster than the spec. A spec read from chain is
-/// untrusted, so the check stops.
-#[test]
-fn checking_instances_that_outgrow_the_spec_stops() {
-    const DEPTH: usize = 40;
+/// A spec of `D{i}<T> { next: D{i+1}<(T, T)> }` for `i` below `depth`,
+/// ending in `D{depth}<T> { last: last }`, whose one method takes `arg`.
+/// Each step doubles the argument, so instances grow far faster than the
+/// spec.
+fn doubling_spec(
+    depth: usize,
+    last: ContractType,
+    arg: ContractType,
+) -> ContractSpec {
     let def = |i: usize| {
-        let next = if i == DEPTH {
-            param("T")
+        let (field, ty) = if i == depth {
+            ("last", last.clone())
         } else {
-            instance(&format!("D{}", i + 1), [tuple([param("T"), param("T")])])
+            let pair = tuple([param("T"), param("T")]);
+            ("next", instance(&format!("D{}", i + 1), [pair]))
         };
-        struct_def(&format!("D{i}"), &["T"], [("next", next)])
+        struct_def(&format!("D{i}"), &["T"], [(field, ty)])
     };
-    let spec = ContractSpec {
+    ContractSpec {
         interfaces: vec_m([ContractSpecInterface {
             name: s("Demo"),
             vers: s("0.1.0"),
@@ -482,26 +486,40 @@ fn checking_instances_that_outgrow_the_spec_stops() {
                 name: s("run"),
                 args: vec_m([ContractField {
                     name: s("arg"),
-                    ty: instance("D0", [U8]),
+                    ty: instance("D0", [arg]),
                 }]),
                 return_type: Void,
             }]),
         }]),
-        type_defs: (0..=DEPTH)
+        type_defs: (0..=depth)
             .map(def)
             .collect::<Vec<_>>()
             .try_into()
             .unwrap(),
         events: vec_m([]),
-    };
-    // Not wrapped in the context of each instance it was found in, which
-    // would print an argument that has grown with every one.
+    }
+}
+
+/// A spec read from chain is untrusted, so the check stops once instances
+/// outgrow it. An error names only the outermost instance, whose argument
+/// the spec writes, not the inner ones, whose arguments have doubled at
+/// each step.
+#[test]
+fn checking_instances_that_outgrow_the_spec_stops() {
+    let too_big = doubling_spec(40, param("T"), U8);
+    let steps = "checking the spec's types takes more than 1000000 steps";
     assert_eq!(
-        check_spec_types(&spec),
-        Err(SpecToolError::InvalidType(
-            "checking the spec's types takes more than 1000000 steps"
-                .to_owned()
-        ))
+        check_spec_types(&too_big),
+        Err(SpecToolError::InvalidType(inside("D0<u8>", steps)))
+    );
+
+    let token_deep_inside = doubling_spec(14, encoded(param("T")), token(U8));
+    assert_eq!(
+        check_spec_types(&token_deep_inside),
+        Err(SpecToolError::InvalidType(inside(
+            "D0<Signed(u8)>",
+            TOKEN_IN_ENCODED
+        )))
     );
 }
 
