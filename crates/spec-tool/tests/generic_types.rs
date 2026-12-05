@@ -11,13 +11,14 @@ use serde_json::json;
 use thruput_contract_spec::ContractType::{Bool, Opaque, U8, U32, U64, Void};
 use thruput_contract_spec::{
     ContractField, ContractNamedType, ContractSpec, ContractSpecId,
-    ContractSpecMethod, ContractSpecString, ContractStructDef, ContractType,
-    ContractTypeDef, ContractUnionCase, ContractUnionCaseType,
-    ContractUnionDef, SpecFragment, SpecInterfaceAnchor,
-    SpecInterfaceFragment, SpecMethodFragment,
+    ContractSpecInterface, ContractSpecMethod, ContractSpecString,
+    ContractStructDef, ContractType, ContractTypeDef, ContractUnionCase,
+    ContractUnionCaseType, ContractUnionDef, SpecFragment,
+    SpecInterfaceAnchor, SpecInterfaceFragment, SpecMethodFragment,
 };
 use thruput_spec_tool::{
-    SpecToolError, canonicalize_spec, type_def_to_json, type_to_json,
+    SpecToolError, canonicalize_spec, check_spec_types, type_def_to_json,
+    type_to_json,
 };
 use xdrs::VecM;
 
@@ -441,7 +442,50 @@ fn accepted_specs() {
         for def in spec.type_defs.iter() {
             assert_eq!(def, &fixture(&declared(def)), "case: {label}");
         }
+        assert_eq!(check_spec_types(&spec), Ok(()), "case: {label}");
     }
+}
+
+/// `D{i}<T> { next: D{i+1}<(T, T)> }`: each step doubles the argument, so
+/// the instances grow far faster than the spec. A spec read from chain is
+/// untrusted, so the check stops.
+#[test]
+fn checking_instances_that_outgrow_the_spec_stops() {
+    const DEPTH: usize = 40;
+    let def = |i: usize| {
+        let next = if i == DEPTH {
+            param("T")
+        } else {
+            instance(&format!("D{}", i + 1), [tuple([param("T"), param("T")])])
+        };
+        struct_def(&format!("D{i}"), &["T"], [("next", next)])
+    };
+    let spec = ContractSpec {
+        interfaces: vec_m([ContractSpecInterface {
+            name: s("Demo"),
+            vers: s("0.1.0"),
+            throws: vec_m([]),
+            methods: vec_m([ContractSpecMethod {
+                effect: None,
+                name: s("run"),
+                args: vec_m([ContractField {
+                    name: s("arg"),
+                    ty: instance("D0", [U8]),
+                }]),
+                return_type: Void,
+            }]),
+        }]),
+        type_defs: (0..=DEPTH)
+            .map(def)
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap(),
+        events: vec_m([]),
+    };
+    assert!(matches!(
+        check_spec_types(&spec),
+        Err(SpecToolError::InvalidType(detail)) if detail.contains("more than")
+    ));
 }
 
 #[test]
