@@ -150,6 +150,19 @@ fn an_opaque_body_encodes_as_the_typed_one() {
 
     let received: Envelope<Request> = cxs::decode(&bytes).unwrap();
     assert_eq!(received.body.decode().unwrap(), Request { amount: 5 });
+
+    // The body's length prefix is what tells a reader that does not know
+    // its type where the next value starts.
+    let second = Envelope {
+        nonce: 8,
+        body: Encoded::new(&Request { amount: 6 }).unwrap(),
+    };
+    let both = cxs::encode(&vec![typed.clone(), second.clone()]).unwrap();
+    let forwarded: Vec<Envelope<Opaque>> = cxs::decode(&both).unwrap();
+    assert_eq!(forwarded[1].nonce, 8);
+    assert_eq!(cxs::encode(&forwarded).unwrap(), both);
+    let received: Vec<Envelope<Request>> = cxs::decode(&both).unwrap();
+    assert_eq!(received, [typed, second]);
 }
 
 #[test]
