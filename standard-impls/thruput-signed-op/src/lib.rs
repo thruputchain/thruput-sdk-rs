@@ -16,13 +16,15 @@
 //!
 //! #[contract]
 //! impl SignedOp for MyWallet {
+//!     type Request = Transfer;
+//!     type Grant = TransferGrant;
+//!
 //!     fn execute_signed_op(
 //!         &mut self,
-//!         op: Operation,
+//!         op: Operation<Transfer>,
 //!         signature: &Ed25519Signature,
-//!     ) -> Signed<Opaque> {
-//!         let transfer: Transfer =
-//!             self.replay.consume(&op, signature, &self.owner.get());
+//!     ) -> Signed<TransferGrant> {
+//!         let transfer = self.replay.consume(&op, signature, &self.owner.get());
 //!         // ... mint what `transfer` authorizes
 //!     }
 //! }
@@ -79,12 +81,11 @@ use thruput_sdk::xdr::{ReadXDR, WriteXDR};
 /// contract keeps its own replay state.
 ///
 /// `key` is the key the contract requires, from its own state; a contract
-/// holding several decides which applies before calling. `T` is the payload
-/// type this contract expects. Its `TYPE_DEF` is part of the signed bytes, so
-/// naming the wrong `T` fails as [`SignedOpError::InvalidSignature`] rather
-/// than reinterpreting the message.
+/// holding several decides which applies before calling. The body's type `T`
+/// is part of the signed bytes, so a body signed as another type fails as
+/// [`SignedOpError::InvalidSignature`] rather than being reinterpreted.
 pub fn verify_signed_op<T>(
-    op: &Operation,
+    op: &Operation<T>,
     signature: &Ed25519Signature,
     key: &Ed25519PublicKey,
 ) -> T
@@ -98,7 +99,7 @@ where
 /// Throws [`SignedOpError::Expired`] once the current height is past
 /// `op.block_expiry_height`. Inclusive, as the chain reads a transaction's
 /// `block_expiry_height`.
-fn check_expiry(op: &Operation) {
+fn check_expiry<T>(op: &Operation<T>) {
     if thruput_sdk::block::get_block_height() > op.block_expiry_height {
         thruput_sdk::throw(SignedOpError::Expired);
     }
@@ -107,14 +108,14 @@ fn check_expiry(op: &Operation) {
 /// Decode the body as `T` and check the signature over the preimage that
 /// decoding produces, under `key`.
 fn decode_and_verify<T>(
-    op: &Operation,
+    op: &Operation<T>,
     signature: &Ed25519Signature,
     key: &Ed25519PublicKey,
 ) -> T
 where
     T: WriteXDR + for<'r> ReadXDR<'r> + ContractTypeSpec,
 {
-    let body: T = match thruput_sdk::xdr::cxs::decode(op.body.0.as_slice()) {
+    let body = match op.body.decode() {
         Ok(body) => body,
         Err(_) => thruput_sdk::throw(SignedOpError::MalformedBody),
     };
@@ -167,7 +168,7 @@ impl SignedOpReplayCache {
     /// signature, so a replay costs no verification.
     pub fn consume<T>(
         &mut self,
-        op: &Operation,
+        op: &Operation<T>,
         signature: &Ed25519Signature,
         key: &Ed25519PublicKey,
     ) -> T
