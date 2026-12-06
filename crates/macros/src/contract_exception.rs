@@ -77,7 +77,8 @@ fn expand_contract_type_name(
     crate::contract_type_name_impl(
         &crate::common::contract::sdk_crate_path(),
         ident,
-        // `#[contract_exception]` rejects generics above.
+        // An exception is never generic (rejected above); the helper takes
+        // generics for `#[contract_type]`.
         &syn::Generics::default(),
         args.name.as_ref().map(|name| name.as_str()),
         // The same version the selector is derived from, so the two identities

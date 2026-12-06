@@ -5,11 +5,14 @@ use core::fmt;
 use core::marker::PhantomData;
 
 /// A value of type `T`, carried on the wire as its CXS encoding inside
-/// `Bytes`.
+/// `Bytes`: a length prefix, then `T`'s encoding. It is not `T` written
+/// inline.
 ///
-/// A caller that does not know `T` can still pass the value on: it holds the
-/// bytes as an `Encoded<Opaque>`. The contract spec still records `T`, so a
-/// client that reads the spec knows what the bytes hold.
+/// The length prefix is what makes `T` optional to know. A caller that does
+/// not know `T` can still read past the value and pass it on: it holds the
+/// bytes as an `Encoded<Opaque>`. Written inline, the value could not be read
+/// without knowing `T`. The contract spec still records `T`, so a client that
+/// reads the spec knows what the bytes hold.
 ///
 /// The bytes hold exactly one value of type `T` and nothing after it.
 /// `decode` rejects anything else.
@@ -140,7 +143,11 @@ impl<T> crate::ReceiveAuthHandles for Encoded<T> {
 
 impl<T> crate::call::OwnedRefArg for Encoded<T> {}
 
-/// Bytes, so the preimage is the value itself, as for `BytesM`.
+/// Every `#[contract_type]` field is a `MintableType`, so a type holding an
+/// `Encoded` can be a token's payload. Its preimage is the value itself, as
+/// for `BytesM`: a preimage differs from its value only where the value holds
+/// an auth token, and an `Encoded` holds none. `T::Preimage` would add a
+/// `T: MintableType` bound, which `Opaque` does not meet.
 #[cfg(feature = "alloc-api")]
 impl<T> crate::mintable::MintableType for Encoded<T> {
     type Preimage = Self;
@@ -211,6 +218,22 @@ mod tests {
             cxs::encode(&opaque).unwrap(),
             cxs::encode(&encoded).unwrap()
         );
+    }
+
+    /// The wire form is a length prefix, then the value's encoding, and it
+    /// reads back as the same bytes.
+    #[test]
+    fn writes_a_length_prefix_then_the_value() {
+        let encoded = Encoded::new(&7u64).unwrap();
+        let value = cxs::encode(&7u64).unwrap();
+        let wire = cxs::encode(&encoded).unwrap();
+        let mut expected =
+            cxs::encode(&u32::try_from(value.len()).unwrap()).unwrap();
+        expected.extend(&value);
+        assert_eq!(wire, expected);
+        let read: Encoded<u64> = cxs::decode(&wire).unwrap();
+        assert_eq!(read, encoded);
+        assert_eq!(read.decode().unwrap(), 7u64);
     }
 
     #[test]

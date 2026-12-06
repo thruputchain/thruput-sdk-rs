@@ -45,6 +45,14 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
         type_ref_impl_tokens(&krate, ident, &params, &anchor_fn_ident);
     let markers = params.marker_items(&krate);
     let (impl_generics, ty_generics, _) = input.generics.split_for_impl();
+    // `ContractTypeRefSpec` is a supertrait, and a generic type's reference
+    // needs each argument's.
+    let idents: Vec<_> = params.idents().collect();
+    let where_clause = if idents.is_empty() {
+        quote! {}
+    } else {
+        quote! { where #(#idents: #krate::__contract_spec::ContractTypeRefSpec),* }
+    };
 
     Ok(quote! {
         #[doc(hidden)]
@@ -68,7 +76,7 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
 
         #markers
 
-        impl #impl_generics #krate::__contract_spec::ContractTypeSpec for #ident #ty_generics {
+        impl #impl_generics #krate::__contract_spec::ContractTypeSpec for #ident #ty_generics #where_clause {
             const TYPE_DEF: #krate::__contract_spec::ContractTypeDefView<'static> = #type_def;
         }
 

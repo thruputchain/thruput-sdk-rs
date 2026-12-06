@@ -9,8 +9,7 @@
 
 use serde_json::{Value, json};
 use thruput_contract_spec::{
-    ContractSpecIdView, ContractTypeName, ContractTypeRefSpec,
-    ContractTypeSpec,
+    ContractSpecIdView, ContractTypeName, ContractTypeSpec,
 };
 use thruput_domain_separator::{SIGNED_OP, SignedOp};
 use thruput_xdr::transaction::Uniquifier;
@@ -90,7 +89,7 @@ struct Header {
     nonce: u64,
 }
 
-fn vector<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec>(
+fn vector<T: WriteXDR + ContractTypeSpec>(
     label: &str,
     header: &Header,
     body: &T,

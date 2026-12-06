@@ -8,7 +8,7 @@
 
 use alloc::vec::Vec;
 
-use thruput_contract_spec::{ContractTypeRefSpec, ContractTypeSpec};
+use thruput_contract_spec::ContractTypeSpec;
 use thruput_xdr::transaction::Uniquifier;
 use thruput_xdr::types::{ContractAddress, NetworkHash};
 use xdrs::{WriteResult, WriteXDR, Writer, WriterUnchecked};
@@ -55,9 +55,7 @@ pub struct SignedOp<'a, T: ?Sized> {
     pub body: &'a T,
 }
 
-impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized>
-    SignedOp<'_, T>
-{
+impl<T: WriteXDR + ContractTypeSpec + ?Sized> SignedOp<'_, T> {
     /// The bytes a signature covers: `cxs(SIGNED_OP) || cxs(self)`.
     pub fn preimage(&self) -> WriteResult<Vec<u8>> {
         SIGNED_OP.preimage(self)
@@ -66,9 +64,7 @@ impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized>
 
 // Hand-written for the same reason as `AuthTokenPreimage` in the SDK: the
 // derive does not synthesize bounds for `T`.
-impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized> WriteXDR
-    for SignedOp<'_, T>
-{
+impl<T: WriteXDR + ContractTypeSpec + ?Sized> WriteXDR for SignedOp<'_, T> {
     fn write_xdr<F, W: Writer<F>>(&self, w: &mut W) -> WriteResult<()> {
         self.network.write_xdr(w)?;
         self.verifying_contract.write_xdr(w)?;
@@ -94,7 +90,9 @@ impl<T: WriteXDR + ContractTypeSpec + ContractTypeRefSpec + ?Sized> WriteXDR
 #[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
-    use thruput_contract_spec::{ContractSpecIdView, ContractTypeName};
+    use thruput_contract_spec::{
+        ContractSpecIdView, ContractTypeName, ContractTypeRefSpec,
+    };
 
     /// Id for a fixture below. Only `declared` varies, so `GrantV2` keeping
     /// `Grant`'s name still collides on the whole id -- which is the point of
