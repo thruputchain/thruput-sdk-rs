@@ -368,7 +368,7 @@ impl<'a> Checker<'a> {
         }
         self.nesting += 1;
         let result = def_field_types(def).try_for_each(|ty| {
-            let ty = substitute(ty, def_params, &named.args);
+            let ty = self.substitute(ty, def_params, &named.args)?;
             self.check(&ty, Position::Value, &[])
         });
         self.nesting -= 1;
@@ -415,6 +415,79 @@ impl<'a> Checker<'a> {
             }
         }
         Ok(())
+    }
+
+    /// `ty` with each `TypeParam` replaced by its argument. Each type the
+    /// copy builds, including each part of a copied argument, takes a step,
+    /// so a large argument used in many places cannot grow the copy past the
+    /// budget.
+    fn substitute(
+        &mut self,
+        ty: &ContractType,
+        params: &[ContractSpecString],
+        args: &[ContractType],
+    ) -> Result<ContractType, SpecToolError> {
+        self.step()?;
+        let mut sub = |ty: &ContractType| -> Result<Box<ContractType>, _> {
+            Ok(Box::new(self.substitute(ty, params, args)?))
+        };
+        Ok(match ty {
+            ContractType::TypeParam { type_param } => {
+                match params.iter().position(|param| param == type_param) {
+                    // An empty scope copies the argument a step at a time.
+                    Some(index) => self.substitute(&args[index], &[], &[])?,
+                    None => ty.clone(),
+                }
+            }
+            ContractType::Named { named } => ContractType::Named {
+                named: ContractNamedType {
+                    name: named.name.clone(),
+                    args: self.substitute_list(&named.args, params, args)?,
+                },
+            },
+            ContractType::Option { option_inner } => ContractType::Option {
+                option_inner: sub(option_inner)?,
+            },
+            ContractType::Vector { vector } => {
+                let mut vector = vector.clone();
+                vector.element = sub(&vector.element)?;
+                ContractType::Vector { vector }
+            }
+            ContractType::Array { array } => {
+                let mut array = array.clone();
+                array.element = sub(&array.element)?;
+                ContractType::Array { array }
+            }
+            ContractType::SignedToken {
+                signed_token_payload,
+            } => ContractType::SignedToken {
+                signed_token_payload: sub(signed_token_payload)?,
+            },
+            ContractType::Encoded { encoded_inner } => ContractType::Encoded {
+                encoded_inner: sub(encoded_inner)?,
+            },
+            ContractType::Tuple { tuple } => ContractType::Tuple {
+                tuple: self.substitute_list(tuple, params, args)?,
+            },
+            ContractType::AnyOf { any_of } => ContractType::AnyOf {
+                any_of: self.substitute_list(any_of, params, args)?,
+            },
+            other => other.clone(),
+        })
+    }
+
+    fn substitute_list(
+        &mut self,
+        types: &[ContractType],
+        params: &[ContractSpecString],
+        args: &[ContractType],
+    ) -> Result<xdrs::VecM<ContractType>, SpecToolError> {
+        let types = types
+            .iter()
+            .map(|ty| self.substitute(ty, params, args))
+            .collect::<Result<Vec<_>, _>>()?;
+        // The list is no longer than the one it copies.
+        Ok(types.try_into().unwrap())
     }
 
     /// Takes one step, or fails once the check has taken too many.
@@ -523,63 +596,6 @@ fn uses_type_param(ty: &ContractType) -> bool {
             named.args.iter().any(uses_type_param)
         }
         other => inner_types(other).into_iter().any(uses_type_param),
-    }
-}
-
-/// `ty` with each `TypeParam` replaced by its argument.
-fn substitute(
-    ty: &ContractType,
-    params: &[ContractSpecString],
-    args: &[ContractType],
-) -> ContractType {
-    let sub = |ty: &ContractType| substitute(ty, params, args);
-    let list = |types: &[ContractType]| -> xdrs::VecM<ContractType> {
-        types
-            .iter()
-            .map(sub)
-            .collect::<Vec<_>>()
-            .try_into()
-            .unwrap()
-    };
-    match ty {
-        ContractType::TypeParam { type_param } => params
-            .iter()
-            .position(|param| param == type_param)
-            .map_or_else(|| ty.clone(), |index| args[index].clone()),
-        ContractType::Named { named } => ContractType::Named {
-            named: ContractNamedType {
-                name: named.name.clone(),
-                args: list(&named.args),
-            },
-        },
-        ContractType::Option { option_inner } => ContractType::Option {
-            option_inner: Box::new(sub(option_inner)),
-        },
-        ContractType::Vector { vector } => {
-            let mut vector = vector.clone();
-            vector.element = Box::new(sub(&vector.element));
-            ContractType::Vector { vector }
-        }
-        ContractType::Array { array } => {
-            let mut array = array.clone();
-            array.element = Box::new(sub(&array.element));
-            ContractType::Array { array }
-        }
-        ContractType::Tuple { tuple } => {
-            ContractType::Tuple { tuple: list(tuple) }
-        }
-        ContractType::SignedToken {
-            signed_token_payload,
-        } => ContractType::SignedToken {
-            signed_token_payload: Box::new(sub(signed_token_payload)),
-        },
-        ContractType::Encoded { encoded_inner } => ContractType::Encoded {
-            encoded_inner: Box::new(sub(encoded_inner)),
-        },
-        ContractType::AnyOf { any_of } => ContractType::AnyOf {
-            any_of: list(any_of),
-        },
-        other => other.clone(),
     }
 }
 

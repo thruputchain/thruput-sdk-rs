@@ -521,6 +521,17 @@ fn checking_instances_that_outgrow_the_spec_stops() {
             TOKEN_IN_ENCODED
         )))
     );
+
+    // A wide argument used in many places: the copy, not the check, would
+    // outgrow memory, so building it takes steps too.
+    let wide = |ty: ContractType| ContractType::Tuple {
+        tuple: vec![ty; 10_000].try_into().unwrap(),
+    };
+    let wide_copies = doubling_spec(0, wide(param("T")), wide(U8));
+    assert!(matches!(
+        check_spec_types(&wide_copies),
+        Err(SpecToolError::InvalidType(detail)) if detail.ends_with(steps)
+    ));
 }
 
 #[test]
