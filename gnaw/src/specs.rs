@@ -35,6 +35,25 @@ pub struct Spec {
 
 pub static SPECS: &[Spec] = &[
     Spec {
+        contract: "generic_types",
+        checks: &[
+            // One definition per generic type, with its parameters, and the
+            // parameter where a field uses it.
+            Has(r#""type_params":["T"]"#),
+            Has(
+                r#""kind":"encoded","inner":{"kind":"type_param","name":"T"}"#,
+            ),
+            Has(r#""kind":"vec","element":{"kind":"type_param","name":"T"}"#),
+            // Each use passes its arguments; a forwarder's is `Opaque`.
+            Has(r#""declared":"Envelope"},"args":[{"kind":"opaque"}]"#),
+            Has(r#""declared":"Page"},"args":[{"kind":"named""#),
+            // Reached only as a type argument, and still defined.
+            HasId("Request"),
+            // The markers that stand for parameters stay out of the spec.
+            Lacks("__ThruputTypeParam"),
+        ],
+    },
+    Spec {
         contract: "free_fn_unnamed",
         checks: &[
             Has(r#""format":"thruput_contract_spec_v1""#),
@@ -176,20 +195,20 @@ pub static SPECS: &[Spec] = &[
         ],
     },
     // `Signed<T>` arguments and returns are signed_token nodes carrying the
-    // preimage type (they consume no calldata bytes), never u32 handles.
+    // payload type (they consume no calldata bytes), never u32 handles.
     Spec {
         contract: "signer_callee",
         checks: &[
             Matches(
-                r#""name":"auth","type":\{"kind":"signed_token","preimage":\{"kind":"named","name":\{[^}]*"declared":"TransferAuth"\}\}\}"#,
+                r#""name":"auth","type":\{"kind":"signed_token","payload":\{"kind":"named","name":\{[^}]*"declared":"TransferAuth"\}\}\}"#,
             ),
             HasId("TransferAuth"),
         ],
     },
-    // `Signed<Opaque>` has an erased (null) preimage.
+    // `Signed<Opaque>` has an erased payload type: `Opaque`.
     Spec {
         contract: "signed_op_wallet",
-        checks: &[Has(r#""kind":"signed_token","preimage":null"#)],
+        checks: &[Has(r#""kind":"signed_token","payload":{"kind":"opaque"}"#)],
     },
     // Cross-crate event shaking: event_shaking_subset implements only the
     // `Adopted` trait from event_shaking_if; `Orphan` is never implemented.

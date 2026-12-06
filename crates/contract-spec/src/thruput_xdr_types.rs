@@ -138,6 +138,7 @@ macro_rules! scheme_union_spec {
             const TYPE_DEF: view::ContractTypeDefView<'static> =
                 view::ContractTypeDefView::Union(view::ContractUnionDefView {
                     name: <$ty as ContractTypeName>::NAME,
+                    type_params: &[],
                     cases: &[$(view::ContractUnionCaseView {
                         name: $case,
                         discriminant: $scheme.0,
@@ -165,7 +166,7 @@ macro_rules! scheme_union_spec {
 
         impl ContractTypeRefSpec for $ty {
             const INFO: ContractTypeInfo<'static> = ContractTypeInfo {
-                ty: view::ContractTypeView::Named(
+                ty: view::ContractTypeView::named(
                     <$ty as ContractTypeName>::NAME,
                 ),
             };
@@ -192,7 +193,7 @@ macro_rules! scheme_union_spec {
         // in sync with `thruput_spec_tool::RAW_SECTION_NAME`.
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
-        #[unsafe(link_section = "thruputspecrawv5")]
+        #[unsafe(link_section = "thruputspecrawv6")]
         #[used]
         static $raw_fragment: [u8; $raw_len] = {
             let mut w = ::xdrs::txs::ConstWriter::<$raw_len>::new();
@@ -247,8 +248,8 @@ mod tests {
     use super::*;
     use alloc::vec::Vec;
     use view::{
-        ContractArrayTypeView, ContractTypeDefView, ContractTypeView,
-        ContractUnionCaseTypeView,
+        ContractArrayTypeView, ContractNamedTypeView, ContractTypeDefView,
+        ContractTypeView, ContractUnionCaseTypeView,
     };
 
     /// `(case name, discriminant, field name, array length)` for each case.
@@ -288,7 +289,10 @@ mod tests {
                 ("MlDsa65", 1, "mldsa65", 1952)
             ]
         );
-        let ContractTypeView::Named(id) = PublicKey::INFO.ty else {
+        let ContractTypeView::Named(ContractNamedTypeView {
+            name: id, ..
+        }) = PublicKey::INFO.ty
+        else {
             panic!("PublicKey must be referenced by name");
         };
         assert_eq!(id.declared, "PublicKey");
@@ -308,7 +312,10 @@ mod tests {
                 ("MlDsa65", 1, "mldsa65", 3309)
             ]
         );
-        let ContractTypeView::Named(id) = Signature::INFO.ty else {
+        let ContractTypeView::Named(ContractNamedTypeView {
+            name: id, ..
+        }) = Signature::INFO.ty
+        else {
             panic!("Signature must be referenced by name");
         };
         assert_eq!(id.declared, "Signature");

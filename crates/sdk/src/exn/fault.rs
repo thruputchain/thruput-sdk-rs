@@ -227,6 +227,7 @@ impl crate::__contract_spec::ContractTypeSpec for FaultString {
         crate::__contract_spec::ContractTypeDefView::Struct(
             crate::__contract_spec::ContractStructDefView {
                 name: <Self as crate::__contract_spec::ContractTypeName>::NAME,
+                type_params: &[],
                 fields: &[],
             },
         );
@@ -235,7 +236,7 @@ impl crate::__contract_spec::ContractTypeSpec for FaultString {
 impl crate::__contract_spec::ContractTypeRefSpec for FaultString {
     const INFO: crate::__contract_spec::ContractTypeInfo<'static> =
         crate::__contract_spec::ContractTypeInfo {
-            ty: crate::__contract_spec::ContractTypeView::Named(
+            ty: crate::__contract_spec::ContractTypeView::named(
                 <Self as crate::__contract_spec::ContractTypeName>::NAME,
             ),
         };

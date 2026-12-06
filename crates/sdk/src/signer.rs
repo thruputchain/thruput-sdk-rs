@@ -272,26 +272,20 @@ impl<T> ReceiveAuthHandles for Signed<T> {
     }
 }
 
-/// A `Signed<Opaque>` is a token whose payload type is erased, so as a
-/// signed-token preimage `Opaque` is `None`. Its `INFO` type is
-/// unreachable in practice — `Opaque` has no XDR impls, so it cannot
-/// appear in a method signature outside `Signed<Opaque>`, whose spec node
-/// uses only `SIGNED_PREIMAGE`.
+/// A type the spec does not know. `Opaque` has no value encoding, so it
+/// appears in a signature only where the wire carries bytes: as the payload
+/// of a `Signed<Opaque>`, or inside an `Encoded<Opaque>`.
 impl thruput_contract_spec::ContractTypeRefSpec for Opaque {
     const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
         thruput_contract_spec::ContractTypeInfo {
-            ty: thruput_contract_spec::view::ContractTypeView::Void,
+            ty: thruput_contract_spec::view::ContractTypeView::Opaque,
         };
-
-    const SIGNED_PREIMAGE: Option<
-        &'static thruput_contract_spec::view::ContractTypeView<'static>,
-    > = None;
 }
 
 /// A `Signed<T>` consumes no calldata bytes (the handle arrives out of
-/// band); its spec node is `SignedToken` carrying `T`'s type as the token
-/// preimage (`None` for `Signed<Opaque>`), so spec-driven encoders neither
-/// reserve calldata bytes for it nor lose the preimage shape.
+/// band); its spec node is `SignedToken` carrying `T`'s type as the token's
+/// payload type (`Opaque` for `Signed<Opaque>`), so spec-driven encoders
+/// neither reserve calldata bytes for it nor lose the payload's type.
 impl<T> thruput_contract_spec::ContractTypeRefSpec for Signed<T>
 where
     T: thruput_contract_spec::ContractTypeRefSpec,
@@ -299,7 +293,7 @@ where
     const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
         thruput_contract_spec::ContractTypeInfo {
             ty: thruput_contract_spec::view::ContractTypeView::SignedToken(
-                T::SIGNED_PREIMAGE,
+                &T::INFO.ty,
             ),
         };
 
@@ -575,18 +569,18 @@ mod tests {
 
         assert_eq!(
             type_ref::<Signed<u64>>(),
-            ContractTypeView::SignedToken(Some(&ContractTypeView::U64))
+            ContractTypeView::SignedToken(&ContractTypeView::U64)
         );
-        // Erased payload specs as SignedToken(None).
+        // An erased payload's type is `Opaque`.
         assert_eq!(
             type_ref::<Signed<Opaque>>(),
-            ContractTypeView::SignedToken(None)
+            ContractTypeView::SignedToken(&ContractTypeView::Opaque)
         );
         // Nested tokens spec recursively.
         assert_eq!(
             type_ref::<Signed<Signed<u32>>>(),
-            ContractTypeView::SignedToken(Some(
-                &ContractTypeView::SignedToken(Some(&ContractTypeView::U32))
+            ContractTypeView::SignedToken(&ContractTypeView::SignedToken(
+                &ContractTypeView::U32
             ))
         );
     }

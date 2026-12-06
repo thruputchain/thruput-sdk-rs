@@ -6,8 +6,8 @@
 #[cfg(feature = "owned-model")]
 use crate::{
     ContractEnumDef, ContractEnumVariant, ContractEventDef,
-    ContractExceptionType, ContractField, ContractSignedTokenPreimage,
-    ContractSpec, ContractSpecId, ContractSpecInterface, ContractSpecMethod,
+    ContractExceptionType, ContractField, ContractNamedType, ContractSpec,
+    ContractSpecId, ContractSpecInterface, ContractSpecMethod,
     ContractSpecString, ContractStructDef, ContractType, ContractTypeDef,
     ContractUnionCase, ContractUnionCaseType, ContractUnionDef, SpecFragment,
     SpecInterfaceAnchor, SpecInterfaceFragment, SpecMethodFragment,
@@ -136,17 +136,40 @@ pub enum ContractTypeView<'a> {
     Option(&'a ContractTypeView<'a>) = 11,
     Vector(ContractVectorTypeView<'a>) = 12,
     Tuple(&'a [ContractTypeView<'a>]) = 13,
-    Named(ContractSpecIdView<'a>) = 14,
+    Named(ContractNamedTypeView<'a>) = 14,
     U8 = 15,
     Array(ContractArrayTypeView<'a>) = 16,
-    /// A signed auth token whose preimage has the referenced type, or
-    /// `None` for a type-erased (opaque) payload. Encodes identically to
-    /// the owned model's `ContractSignedTokenPreimage` wrapper (a single
-    /// optional `ContractType` field). Consumes no calldata bytes; the
-    /// token handle arrives out of band.
-    SignedToken(Option<&'a ContractTypeView<'a>>) = 17,
+    /// A signed auth token whose payload has the referenced type: one type,
+    /// [`AnyOf`](Self::AnyOf), or [`Opaque`](Self::Opaque). Consumes no
+    /// calldata bytes; the token handle arrives out of band.
+    SignedToken(&'a ContractTypeView<'a>) = 17,
     U256 = 18,
     I256 = 19,
+    /// A value of the referenced type, carried on the wire as its encoding
+    /// inside `Bytes`.
+    Encoded(&'a ContractTypeView<'a>) = 20,
+    /// A type the spec does not know: only inside [`Encoded`](Self::Encoded)
+    /// or as a token's payload type.
+    Opaque = 21,
+    /// One of two or more types, only as a token's payload type.
+    AnyOf(&'a [ContractTypeView<'a>]) = 22,
+    /// A type parameter of the enclosing generic type definition.
+    TypeParam(&'a str) = 23,
+}
+
+impl<'a> ContractTypeView<'a> {
+    /// A reference to the user-defined type `name`, which is not generic.
+    pub const fn named(name: ContractSpecIdView<'a>) -> Self {
+        Self::Named(ContractNamedTypeView { name, args: &[] })
+    }
+}
+
+/// A reference to a user-defined type, with one argument per type parameter
+/// of its definition. `args` is empty for a type that is not generic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ConstWriteXDR, WriteXDR)]
+pub struct ContractNamedTypeView<'a> {
+    pub name: ContractSpecIdView<'a>,
+    pub args: &'a [ContractTypeView<'a>],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ConstWriteXDR, WriteXDR)]
@@ -184,14 +207,19 @@ impl<'a> ContractTypeDefView<'a> {
         }
     }
 
+    /// The reference to this definition, for a definition that is not
+    /// generic.
     pub const fn type_ref(self) -> ContractTypeView<'a> {
-        ContractTypeView::Named(self.symbol())
+        ContractTypeView::named(self.symbol())
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ConstWriteXDR, WriteXDR)]
 pub struct ContractStructDefView<'a> {
     pub name: ContractSpecIdView<'a>,
+    /// Type parameter names, which fields reach through
+    /// [`ContractTypeView::TypeParam`]. Empty for a type that is not generic.
+    pub type_params: &'a [&'a str],
     pub fields: &'a [ContractFieldView<'a>],
 }
 
@@ -210,6 +238,8 @@ pub struct ContractEnumVariantView<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ConstWriteXDR, WriteXDR)]
 pub struct ContractUnionDefView<'a> {
     pub name: ContractSpecIdView<'a>,
+    /// As for [`ContractStructDefView::type_params`].
+    pub type_params: &'a [&'a str],
     pub cases: &'a [ContractUnionCaseView<'a>],
 }
 
@@ -427,31 +457,64 @@ impl From<ContractTypeView<'_>> for ContractType {
                 vector: inner.into(),
             },
             ContractTypeView::Tuple(items) => ContractType::Tuple {
-                tuple: items
-                    .iter()
-                    .copied()
-                    .map(Into::into)
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap(),
+                tuple: to_types(items),
             },
-            ContractTypeView::Named(name) => {
-                ContractType::Named { named: name.into() }
-            }
+            ContractTypeView::Named(named) => ContractType::Named {
+                named: named.into(),
+            },
             ContractTypeView::U8 => ContractType::U8,
             ContractTypeView::Array(array) => ContractType::Array {
                 array: array.into(),
             },
-            ContractTypeView::SignedToken(inner) => {
+            ContractTypeView::SignedToken(payload) => {
                 ContractType::SignedToken {
-                    signed_token_preimage: ContractSignedTokenPreimage {
-                        preimage_type: inner
-                            .map(|inner| Box::new((*inner).into())),
-                    },
+                    signed_token_payload: Box::new((*payload).into()),
                 }
             }
             ContractTypeView::U256 => ContractType::U256,
             ContractTypeView::I256 => ContractType::I256,
+            ContractTypeView::Encoded(inner) => ContractType::Encoded {
+                encoded_inner: Box::new((*inner).into()),
+            },
+            ContractTypeView::Opaque => ContractType::Opaque,
+            ContractTypeView::AnyOf(members) => ContractType::AnyOf {
+                any_of: to_types(members),
+            },
+            ContractTypeView::TypeParam(name) => ContractType::TypeParam {
+                type_param: to_spec_string(name),
+            },
+        }
+    }
+}
+
+#[cfg(feature = "owned-model")]
+fn to_types(types: &[ContractTypeView<'_>]) -> VecM<ContractType> {
+    types
+        .iter()
+        .copied()
+        .map(Into::into)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap()
+}
+
+#[cfg(feature = "owned-model")]
+fn to_spec_strings(strings: &[&str]) -> VecM<ContractSpecString> {
+    strings
+        .iter()
+        .copied()
+        .map(to_spec_string)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap()
+}
+
+#[cfg(feature = "owned-model")]
+impl From<ContractNamedTypeView<'_>> for ContractNamedType {
+    fn from(value: ContractNamedTypeView<'_>) -> Self {
+        Self {
+            name: value.name.into(),
+            args: to_types(value.args),
         }
     }
 }
@@ -500,6 +563,7 @@ impl From<ContractStructDefView<'_>> for ContractStructDef {
     fn from(value: ContractStructDefView<'_>) -> Self {
         Self {
             name: value.name.into(),
+            type_params: to_spec_strings(value.type_params),
             fields: value
                 .fields
                 .iter()
@@ -544,6 +608,7 @@ impl From<ContractUnionDefView<'_>> for ContractUnionDef {
     fn from(value: ContractUnionDefView<'_>) -> Self {
         Self {
             name: value.name.into(),
+            type_params: to_spec_strings(value.type_params),
             cases: value
                 .cases
                 .iter()
