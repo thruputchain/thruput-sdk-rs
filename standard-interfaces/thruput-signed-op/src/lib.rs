@@ -36,12 +36,22 @@
 //! beyond the SDK, so a caller that only needs to *invoke* a signed-op
 //! contract through `SignedOpClient` depends on this crate alone.
 //!
+//! Each implementation chooses two types, and its contract spec records
+//! them: [`SignedOp::Request`], what the owner signs, carried as the body of
+//! an [`Operation<Request>`](Operation); and [`SignedOp::Grant`], the payload
+//! of the token a valid operation mints. A client reads both from the
+//! verifying contract's spec, so it signs a typed body and types the returned
+//! token without being told either.
+//!
 //! [`SignedOp::execute_signed_op`] returns one auth token: a validated
 //! operation mints an auth-token tree whose root it hands back, so one
 //! signature can authorize a whole scoped call graph, each downstream
-//! contract consuming only its own node. The caller names the payload type
-//! with [`Signed::assume`] and consumes it, or passes it down. One token
-//! rather than a `Vec` keeps this crate — and every caller — free of `alloc`.
+//! contract consuming only its own node. One token rather than a `Vec` keeps
+//! this crate — and every caller — free of `alloc`.
+//!
+//! A caller that knows no implementation, such as a relayer, uses
+//! `SignedOpClient`: it sees an `Operation<Opaque>`, whose body is bytes it
+//! passes on unread, and a `Signed<Opaque>` token.
 
 mod error;
 pub use error::*;
@@ -49,8 +59,7 @@ pub use error::*;
 use thruput_sdk::signer::{Opaque, Signed};
 use thruput_sdk::types::Ed25519Signature;
 use thruput_sdk::types::transaction::Uniquifier;
-use thruput_sdk::xdr::BytesM;
-use thruput_sdk::{BlockHeight, contract};
+use thruput_sdk::{BlockHeight, Encoded, contract};
 
 /// The wire form of a signed operation.
 ///
@@ -66,8 +75,12 @@ use thruput_sdk::{BlockHeight, contract};
 /// `block_expiry_height` and `nonce` are a [`Uniquifier`], declared in its
 /// field order so their encoding is byte-for-byte the chain's;
 /// [`uniquifier`](Self::uniquifier) reassembles it.
+///
+/// `T` is the body's type: the verifying contract's
+/// [`Request`](SignedOp::Request), or `Opaque` for a caller that only passes
+/// the operation on. The wire bytes are the same either way.
 #[thruput_sdk::contract_type]
-pub struct Operation {
+pub struct Operation<T> {
     /// Last block height (inclusive) at which this operation may execute.
     pub block_expiry_height: BlockHeight,
     /// Chosen by the signer: any value, as long as the pair
@@ -77,14 +90,23 @@ pub struct Operation {
     /// several keys sign for one contract, draw nonces at random rather than
     /// counting; a lone key may do either.
     pub nonce: u64,
-    /// The CXS-encoded application payload. A verifier decodes it as the
-    /// payload type it expects before checking the signature, so the type's
-    /// definition is bound into the signature and a non-canonical encoding
+    /// The application payload. A verifier decodes it before checking the
+    /// signature, which binds the body's type, so a non-canonical encoding
     /// re-encodes to what was signed or fails.
-    pub body: BytesM,
+    pub body: Encoded<T>,
 }
 
-impl Operation {
+impl<T> Operation<T> {
+    /// The same operation, with a body whose type the holder does not know:
+    /// what `SignedOpClient` takes, for a caller that only passes it on.
+    pub fn into_opaque(self) -> Operation<Opaque> {
+        Operation {
+            block_expiry_height: self.block_expiry_height,
+            nonce: self.nonce,
+            body: self.body.into_opaque(),
+        }
+    }
+
     /// The `(nonce, block_expiry_height)` pair a verifier consumes.
     pub fn uniquifier(&self) -> Uniquifier {
         Uniquifier {
@@ -95,8 +117,15 @@ impl Operation {
 }
 
 /// A contract that accepts operations authorized by an off-chain signature.
-#[contract(client = SignedOpClient, throws = SignedOpError)]
+#[contract(client = SignedOpClient, throws = SignedOpError, version = "0.2.0")]
 pub trait SignedOp {
+    /// What the owner signs: the body of each [`Operation`].
+    type Request;
+
+    /// The payload of the token a valid operation mints. Use `AnyOf<(A, B)>`
+    /// for a contract that mints one of several payload types.
+    type Grant;
+
     /// Verify `op` under `signature`, consume its uniquifier, and mint the
     /// auth token it authorizes.
     ///
@@ -111,7 +140,7 @@ pub trait SignedOp {
     /// expires.
     fn execute_signed_op(
         &mut self,
-        op: Operation,
+        op: Operation<Self::Request>,
         signature: &Ed25519Signature,
-    ) -> Signed<Opaque>;
+    ) -> Signed<Self::Grant>;
 }

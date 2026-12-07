@@ -72,10 +72,31 @@ impl<T> Signed<T> {
     pub fn handle(&self) -> u32 {
         self.handle
     }
+
+    /// This token with its payload type erased, with the same handle: what a
+    /// client that knows no implementation takes, such as a `#[contract]`
+    /// trait's client where the trait names an associated type.
+    pub fn into_opaque(self) -> Signed<Opaque> {
+        Signed {
+            handle: self.handle,
+            _phantom: PhantomData,
+        }
+    }
 }
 
+/// A type a token's payload can have: a mintable type, or one of several
+/// ([`AnyOf`]). [`Signed::assume`] names one.
+pub trait TokenPayload {}
+
+impl<T: MintableType> TokenPayload for T {}
+
+impl<M> TokenPayload for AnyOf<M> {}
+
 impl Signed<Opaque> {
-    pub fn assume<T: MintableType>(self) -> Signed<T> {
+    /// This token as one with payload type `T`, with the same handle. Which
+    /// type a token holds is for the caller to know; the consuming contract
+    /// checks the payload.
+    pub fn assume<T: TokenPayload>(self) -> Signed<T> {
         Signed {
             handle: self.handle,
             _phantom: PhantomData,
@@ -281,6 +302,147 @@ impl thruput_contract_spec::ContractTypeRefSpec for Opaque {
             ty: thruput_contract_spec::view::ContractTypeView::Opaque,
         };
 }
+
+/// A token payload that is one of several types: `AnyOf<(A, B)>` is an `A`
+/// or a `B`. It is not a value; it appears only as `Signed<AnyOf<..>>`, the
+/// token a method returns when it mints one of several grant types.
+///
+/// The spec records `Signed<AnyOf<(A, B)>>` as a token whose payload type is
+/// `AnyOf(A, B)`. Its members are a set: the final spec lists them sorted,
+/// whatever order the tuple gives. Convert a typed token into it with [`Signed::into_any_of`],
+/// and back with [`Signed::narrow`]; both check membership at compile time.
+/// It has two to eight members.
+///
+/// ```ignore
+/// type Grant = AnyOf<(PermitGrant, DeleteAllowanceGrant)>;
+///
+/// let grant: Signed<Grant> = mint_auth_token::<PermitGrant>(expiry, preimage).into_any_of();
+/// let permit: Signed<PermitGrant> = grant.narrow();
+/// ```
+pub struct AnyOf<T>(PhantomData<T>);
+
+/// `T` is member `I` of the tuple `Self`. The index only disambiguates the
+/// impls; callers let it be inferred.
+#[diagnostic::on_unimplemented(
+    message = "`{T}` is not one of the payload types in `AnyOf<{Self}>`",
+    label = "not a member of `{Self}`"
+)]
+pub trait AnyOfMember<T, I> {}
+
+/// Index markers for [`AnyOfMember`].
+#[doc(hidden)]
+pub mod any_of_index {
+    pub struct I0;
+    pub struct I1;
+    pub struct I2;
+    pub struct I3;
+    pub struct I4;
+    pub struct I5;
+    pub struct I6;
+    pub struct I7;
+}
+
+impl<T> Signed<T> {
+    /// This token as one of several payload types. Fails to compile if `T`
+    /// is not a member of `M`.
+    ///
+    /// A method, not a `From` impl: `From<Signed<A>>` and `From<Signed<B>>`
+    /// for `Signed<AnyOf<(A, B)>>` would overlap where `A` and `B` are the
+    /// same type, and the index `I` cannot appear in a `From` impl.
+    pub fn into_any_of<M, I>(self) -> Signed<AnyOf<M>>
+    where
+        M: AnyOfMember<T, I>,
+    {
+        Signed {
+            handle: self.handle,
+            _phantom: PhantomData,
+        }
+    }
+}
+
+impl<M> Signed<AnyOf<M>> {
+    /// This token as its payload type `T`. Fails to compile if `T` is not a
+    /// member of `M`. Which member a token holds is for the caller to know,
+    /// as with [`Signed::assume`]; the consuming contract checks the payload.
+    pub fn narrow<T, I>(self) -> Signed<T>
+    where
+        M: AnyOfMember<T, I>,
+    {
+        Signed {
+            handle: self.handle,
+            _phantom: PhantomData,
+        }
+    }
+}
+
+macro_rules! any_of_member {
+    ([$($all:ident),+] $member:ident $index:ident) => {
+        impl<$($all),+> AnyOfMember<$member, any_of_index::$index> for ($($all,)+) {}
+    };
+}
+
+macro_rules! any_of_tuple {
+    ($(($member:ident, $index:ident)),+) => {
+        any_of_tuple!(@members [$($member),+] $(($member, $index))+);
+
+        impl<$($member),+> thruput_contract_spec::ContractTypeRefSpec
+            for AnyOf<($($member,)+)>
+        where
+            $($member: thruput_contract_spec::ContractTypeRefSpec),+
+        {
+            const INFO: thruput_contract_spec::ContractTypeInfo<'static> =
+                thruput_contract_spec::ContractTypeInfo {
+                    ty: thruput_contract_spec::view::ContractTypeView::AnyOf(&[
+                        $(<$member as thruput_contract_spec::ContractTypeRefSpec>::INFO.ty),+
+                    ]),
+                };
+
+            #[cfg_attr(target_arch = "riscv32", inline(never))]
+            #[cfg_attr(
+                target_arch = "riscv32",
+                unsafe(link_section = "thruputspecanchortextv0")
+            )]
+            fn __thruput_spec_anchor() -> usize {
+                let mut acc = 0;
+                $(
+                    acc = thruput_contract_spec::mix_anchor_fn(
+                        acc,
+                        <$member as thruput_contract_spec::ContractTypeRefSpec>::__THRUPUT_SPEC_ANCHOR_ROOT,
+                    );
+                )+
+                acc
+            }
+        }
+    };
+    (@members $all:tt $(($member:ident, $index:ident))+) => {
+        $(any_of_member!($all $member $index);)+
+    };
+}
+
+any_of_tuple!((A, I0), (B, I1));
+any_of_tuple!((A, I0), (B, I1), (C, I2));
+any_of_tuple!((A, I0), (B, I1), (C, I2), (D, I3));
+any_of_tuple!((A, I0), (B, I1), (C, I2), (D, I3), (E, I4));
+any_of_tuple!((A, I0), (B, I1), (C, I2), (D, I3), (E, I4), (F, I5));
+any_of_tuple!(
+    (A, I0),
+    (B, I1),
+    (C, I2),
+    (D, I3),
+    (E, I4),
+    (F, I5),
+    (G, I6)
+);
+any_of_tuple!(
+    (A, I0),
+    (B, I1),
+    (C, I2),
+    (D, I3),
+    (E, I4),
+    (F, I5),
+    (G, I6),
+    (H, I7)
+);
 
 /// A `Signed<T>` consumes no calldata bytes (the handle arrives out of
 /// band); its spec node is `SignedToken` carrying `T`'s type as the token's
@@ -583,6 +745,33 @@ mod tests {
                 &ContractTypeView::U32
             ))
         );
+        // One of several payload types is `AnyOf`. The view keeps the
+        // tuple's order; spec-tool sorts the members in the final spec.
+        assert_eq!(
+            type_ref::<Signed<AnyOf<(u64, u32)>>>(),
+            ContractTypeView::SignedToken(&ContractTypeView::AnyOf(&[
+                ContractTypeView::U64,
+                ContractTypeView::U32
+            ]))
+        );
+    }
+
+    #[test]
+    fn any_of_widens_and_narrows_with_the_same_handle() {
+        let token: Signed<u64> = Signed::from_handle(7);
+        let any: Signed<AnyOf<(u32, u64)>> = token.into_any_of();
+        assert_eq!(any.handle(), 7);
+        let narrowed: Signed<u64> = any.narrow();
+        assert_eq!(narrowed.handle(), 7);
+    }
+
+    /// A relay hands a typed token to a client that knows no implementation,
+    /// and takes the result back as the type the callee's spec declares.
+    #[test]
+    fn a_relay_keeps_the_handle_through_opaque() {
+        let token: Signed<u64> = Signed::from_handle(9);
+        let declared: Signed<AnyOf<(u32, u64)>> = token.into_opaque().assume();
+        assert_eq!(declared.handle(), 9);
     }
 
     #[test]

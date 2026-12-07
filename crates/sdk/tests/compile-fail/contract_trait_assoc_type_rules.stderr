@@ -1,0 +1,23 @@
+error: a #[contract] trait's associated type cannot have a default: each implementation chooses it
+  --> tests/compile-fail/contract_trait_assoc_type_rules.rs:12:18
+   |
+12 |     type Asset = u32;
+   |                  ^^^
+
+error: a #[contract] trait's associated type cannot be conditional: the interface's spec is the same in every build
+  --> tests/compile-fail/contract_trait_assoc_type_rules.rs:19:5
+   |
+19 |     #[cfg(feature = "a")]
+   |     ^^^^^^^^^^^^^^^^^^^^^
+
+error: a #[contract] trait's signature can name `Self` only as `Self::X`, for one of its own associated types: its client and its own spec know no implementation
+  --> tests/compile-fail/contract_trait_assoc_type_rules.rs:33:33
+   |
+33 |     fn policy(&self) -> Encoded<<Self as Policy>::Grant>;
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: a #[contract] trait's signature can name `Self` only as `Self::X`, for one of its own associated types: its client and its own spec know no implementation
+  --> tests/compile-fail/contract_trait_assoc_type_rules.rs:40:32
+   |
+40 |     fn grant(&self) -> Encoded<<Self::Asset as Policy>::Grant>;
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
