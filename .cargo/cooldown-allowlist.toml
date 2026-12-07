@@ -8,6 +8,12 @@
 crate = "curve25519-dalek"
 version = "5.1.0"
 
+# Security fix for RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (serde_json RawValue
+# validation and stack depth, fixed in 1.0.157). (remove this after 2026 Dec 15)
+[[allow.exact]]
+crate = "serde_json"
+version = "1.0.157"
+
 # Remainder are exemptions for first-party (thruput-*) crates.
 
 # from thruputchain/xdrs
