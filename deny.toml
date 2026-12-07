@@ -33,6 +33,8 @@ allow = [
     "Unicode-3.0",
     # byteorder, memchr (both dual-licensed Unlicense OR MIT)
     "Unlicense",
+    # foldhash, through serde_json
+    "Zlib",
 ]
 
 [bans]
