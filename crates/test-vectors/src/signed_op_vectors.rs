@@ -4,7 +4,8 @@
 //! that drifts fails at the stage that drifted. `type_def_cxs_hex` is the CXS
 //! encoding of the payload type's `ContractTypeSpec::TYPE_DEF`, which the Rust
 //! side gets from `#[contract_type]` and a client has to reproduce from the
-//! contract spec it ships.
+//! contract spec it ships. `type_ref_cxs_hex` is the CXS encoding of the
+//! reference to the payload type, with its type arguments, which follows it.
 
 use serde_json::{Value, json};
 use thruput_contract_spec::{
@@ -108,6 +109,7 @@ fn vector<T: WriteXDR + ContractTypeSpec>(
         "label": label,
         "type_name": T::TYPE_DEF.symbol().declared,
         "type_def_cxs_hex": hex(&xdrs::cxs::encode(&T::TYPE_DEF).unwrap()),
+        "type_ref_cxs_hex": hex(&xdrs::cxs::encode(&T::INFO.ty).unwrap()),
         "network_hex": hex(&header.network),
         "verifying_contract_hex": hex(&header.verifying_contract),
         // The chain's Uniquifier, encoded as it sits in the preimage
@@ -161,7 +163,8 @@ pub fn generate() -> Value {
 
     json!({
         // 2: the nonce/expiry pair became a Uniquifier, encoded expiry-first.
-        "version": 2,
+        // 3: the signed message binds the type reference, `type_ref_cxs_hex`.
+        "version": 3,
         "category": "signed_op",
         "domain_separator_cxs_hex": hex(SIGNED_OP.as_bytes()),
         "vectors": vectors,
@@ -184,14 +187,16 @@ mod tests {
     }
 
     #[test]
-    fn signed_message_starts_with_separator_and_contains_type_def() {
+    fn signed_message_starts_with_separator_and_contains_the_type() {
         let out = generate();
         let sep = out["domain_separator_cxs_hex"].as_str().unwrap();
         assert_eq!(sep, hex(b"\x00\x08SignedOp"));
         for v in out["vectors"].as_array().unwrap() {
             let signed = v["signed_message_hex"].as_str().unwrap();
             assert!(signed.starts_with(sep));
-            assert!(signed.contains(v["type_def_cxs_hex"].as_str().unwrap()));
+            let type_def = v["type_def_cxs_hex"].as_str().unwrap();
+            let type_ref = v["type_ref_cxs_hex"].as_str().unwrap();
+            assert!(signed.contains(&format!("{type_def}{type_ref}")));
             assert!(signed.ends_with(v["body_cxs_hex"].as_str().unwrap()));
         }
     }

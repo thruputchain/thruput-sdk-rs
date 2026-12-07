@@ -221,9 +221,9 @@ SECTIONS
    * the section non-alloc, so it takes no guest address space. The name
    * carries the raw spec format version: keep it in sync with
    * thruput_contract_spec::RAW_SECTION_NAME (pinned by a test there). */
-  thruputspecrawv5 0 (INFO) :
+  thruputspecrawv6 0 (INFO) :
   {
-    KEEP(*(thruputspecrawv5))
+    KEEP(*(thruputspecrawv6))
   }
 
   /* The syscall API version the guest was built against: one 8-byte record

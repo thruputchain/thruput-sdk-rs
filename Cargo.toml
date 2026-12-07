@@ -113,15 +113,15 @@ bigint-bench-if = { path = "crates/bigint-bench-if" }
 # Public XDR types must use one qualified dependency family.
 # Keep these exact so fresh consumers cannot mix incompatible XDR traits.
 # Deps from protocol-rs repo, published on crates.io:
-thruput-spec = { version = "=0.72.0", default-features = false }
-thruput-trace = { version = "=0.72.0" }
-thruput-xdr = { version = "=0.72.0", features = ["xdrs"] }
-thruput-syscall = { version = "=0.72.0" }
+thruput-spec = { version = "=0.73.0", default-features = false }
+thruput-trace = { version = "=0.73.0" }
+thruput-xdr = { version = "=0.73.0", features = ["xdrs"] }
+thruput-syscall = { version = "=0.73.0" }
 
 # Deps from xdrs repo, published on crates.io as thruput-*.  Caret rather than
 # exact so an xdrs patch release reaches consumers without an SDK release.
-xdrs = { package = "thruput-xdrs", version = "0.19.0", default-features = false, features = ["heapless"] }
-xdr-common = { package = "thruput-xdr-common", version = "0.19.0" }
+xdrs = { package = "thruput-xdrs", version = "0.19.1", default-features = false, features = ["heapless"] }
+xdr-common = { package = "thruput-xdr-common", version = "0.19.1" }
 
 # External crates.io dependencies
 thiserror = { version = "2.0.12", default-features = false }

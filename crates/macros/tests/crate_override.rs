@@ -56,6 +56,7 @@ const EXPECTED_FRAGMENT: spec::SpecFragmentView<'static> =
     spec::SpecFragmentView::TypeDef(spec::ContractTypeDefView::Struct(
         spec::ContractStructDefView {
             name: DERIVED_ID,
+            type_params: &[],
             // A tuple struct's single unnamed field is `_0`, not the Rust-side
             // field name (there isn't one). Any consumer that wants a
             // meaningful spec field name needs a named-field struct.
@@ -91,7 +92,7 @@ fn derived_type_def_round_trips_through_the_shim_paths() {
     );
     assert_eq!(
         <Derived as ContractTypeRefSpec>::INFO.ty,
-        spec::ContractTypeView::Named(DERIVED_ID)
+        spec::ContractTypeView::named(DERIVED_ID)
     );
 }
 
@@ -126,6 +127,7 @@ const EXPECTED_RAW_BYTES: [u8; RAW_LEN] = [
     0, 0, 0, 14, b'c', b'r', b'a', b't', b'e', b'_', b'o', b'v', b'e', b'r',
     b'r', b'i', b'd', b'e', 0, 0, // module_path "crate_override"
     0, 0, 0, 7, b'D', b'e', b'r', b'i', b'v', b'e', b'd', 0, // declared "Derived"
+    0, 0, 0, 0, // no type params
     0, 0, 0, 1, // one field
     0, 0, 0, 2, b'_', b'0', 0, 0, // field name "_0"
     0, 0, 0, 16, // ContractTypeView::Array
