@@ -37,6 +37,5 @@ crates = [
     "thruput-syscall",
     "thruput-trace",
     "thruput-xdr",
-    "thruput-xdr-macros",
 ]
 min-publish-age = "0"

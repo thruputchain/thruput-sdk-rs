@@ -57,7 +57,3 @@ minutes = 0
 [[allow.package]]
 crate = "thruput-xdr"
 minutes = 0
-
-[[allow.package]]
-crate = "thruput-xdr-macros"
-minutes = 0
