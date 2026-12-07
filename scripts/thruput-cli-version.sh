@@ -6,4 +6,4 @@
 # version when a compatible release of the CLI (`thruput` on crates.io) is
 # published. Until then, pin its source so SDK format changes can be tested
 # before the CLI release.
-THRUPUT_CLI_VERSION=0.42.0
+THRUPUT_CLI_VERSION=0.49.0

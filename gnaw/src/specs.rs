@@ -338,15 +338,15 @@ pub static SPECS: &[Spec] = &[
 /// rather than one claiming `interfaces: []`, so there is no sidecar.
 pub static NO_SPEC: &[&str] = &["raw_iface_dep"];
 
-/// Spec-only names that must not reach the lowered `.rv32a`.
+/// Shaken spec names that must not reach the lowered `.rv32a`.
 ///
 /// Raw spec fragments live in the ELF's `thruputspecraw*` sections, where
-/// the CLI reads them; the lowerer must not copy them into the image, and
-/// the final spec is a sidecar. The runtime never embeds these names
-/// (dispatch uses hashed ids, events hashed signatures). Each must be in the
-/// ELF, so a vanished raw section or renamed type cannot pass vacuously.
+/// the CLI reads them; the lowerer must not copy them into the image. The
+/// image embeds the final spec, so a name the spec keeps is in it; a name the
+/// spec shakes out must not be. Each must be in the ELF, so a vanished raw
+/// section or renamed type cannot pass vacuously.
 pub static NOT_IN_IMAGE: &[(&str, &[&str])] = &[
-    ("event_shaking_subset", &["AdoptedEvent", "OrphanPayload"]),
+    ("event_shaking_subset", &["OrphanEvent", "OrphanPayload"]),
     ("typedef_shaking_caller", &["SharedConfig", "MarketV1"]),
     ("iface_conflict_caller", &["PingEvent"]),
 ];
