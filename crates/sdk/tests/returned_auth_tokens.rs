@@ -15,7 +15,14 @@ use thruput_sdk::{ContractAddress, TestEnvironment, contract_type};
 pub struct Receipt {
     pub amount: u64,
     pub grant: Signed<Opaque>,
-    pub either: Signed<AnyOf<(u64, u32)>>,
+    pub outcome: Outcome,
+}
+
+/// The enum counterpart: a variant field holds a `Signed<AnyOf<..>>`.
+#[contract_type(mint = false)]
+pub enum Outcome {
+    Declined = 0,
+    Granted(Signed<AnyOf<(u64, u32)>>) = 1,
 }
 
 /// A child returns two distinct tokens. The caller already holds a token, so
@@ -67,9 +74,9 @@ fn returned_auth_tokens_arrive_as_a_range_in_child_order() {
     .assert_success();
 }
 
-/// A child returns a contract type whose fields hold a `Signed<Opaque>` and
-/// a `Signed<AnyOf<..>>`. The caller receives both tokens through the
-/// receipt's fields, and can spend each one.
+/// A child returns a contract type whose fields hold a `Signed<Opaque>` and,
+/// in an enum variant, a `Signed<AnyOf<..>>`. The caller receives both tokens
+/// through the receipt's fields, and can spend each one.
 #[test]
 fn returned_tokens_arrive_in_an_unmintable_contract_type() {
     const CHILD_ADDR: ContractAddress = ContractAddress::new([0x73; 32]);
@@ -92,7 +99,7 @@ fn returned_tokens_arrive_in_an_unmintable_contract_type() {
             let receipt = Receipt {
                 amount: 5,
                 grant: mint(11).into_opaque(),
-                either: mint(22).into_any_of(),
+                outcome: Outcome::Granted(mint(22).into_any_of()),
             };
             thruput_sdk::internal::contract_return_encoded(&receipt)
         });
@@ -111,16 +118,13 @@ fn returned_tokens_arrive_in_an_unmintable_contract_type() {
             )
             .expect("call returning a receipt must succeed");
             assert_eq!(receipt.amount, 5);
-            assert_eq!(
-                (receipt.grant.handle(), receipt.either.handle()),
-                (0, 1)
-            );
+            let Outcome::Granted(either) = receipt.outcome else {
+                panic!("the child granted");
+            };
+            assert_eq!((receipt.grant.handle(), either.handle()), (0, 1));
             let grant: Signed<u64> = receipt.grant.assume();
             assert_eq!(grant.consume(), (11, CHILD_ADDR));
-            assert_eq!(
-                receipt.either.narrow::<u64, _>().consume(),
-                (22, CHILD_ADDR)
-            );
+            assert_eq!(either.narrow::<u64, _>().consume(), (22, CHILD_ADDR));
         })
     })
     .assert_success();
