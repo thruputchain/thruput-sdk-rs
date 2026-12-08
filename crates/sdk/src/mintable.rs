@@ -11,7 +11,7 @@ use crate::types::AuthTokenPayload;
 /// is deferred to the `Mintable` trait so that recursive contract_types can
 /// implement `MintableType` without triggering trait-solver overflow.
 #[diagnostic::on_unimplemented(
-    note = "a `#[contract_type]` is mintable only when every field type is; `Opaque` and `AnyOf` are not, so mark a type that holds a `Signed<Opaque>` or `Signed<AnyOf<..>>` `#[contract_type(mint = false)]`"
+    note = "every field of a mintable `#[contract_type]` must be `MintableType`; a contract type that is never a token payload, and has a field that is not, such as `Signed<Opaque>`, `Signed<AnyOf<..>>`, or another `mint = false` type, can opt out with `#[contract_type(mint = false)]`"
 )]
 pub trait MintableType: Sized + WriteXDR + for<'r> ReadXDR<'r> {
     type Preimage;
