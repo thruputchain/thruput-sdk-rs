@@ -437,6 +437,21 @@ pub fn derive_event(input: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
+/// `mint = false` leaves out the preimage mirror and the `Mintable` impls,
+/// for a type that is never a token payload. Every field of a mintable type
+/// must be mintable, and `Signed<Opaque>` and `Signed<AnyOf<..>>` are not,
+/// because their payloads have no value encoding. A type that holds one, such
+/// as a call result that carries the token the call minted, still encodes and
+/// carries the token's handle:
+///
+/// ```ignore
+/// #[contract_type(mint = false)]
+/// pub struct Receipt {
+///     pub amount: u64,
+///     pub grant: Signed<Opaque>,
+/// }
+/// ```
+///
 /// The spec has one definition of the type, with its parameters, and each use
 /// passes its arguments: `Envelope<Request>`, or `Envelope<Opaque>` for a
 /// caller that does not know the body's type. Every impl bounds the field

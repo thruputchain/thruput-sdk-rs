@@ -10,6 +10,9 @@ use crate::types::AuthTokenPayload;
 /// `Preimage` is intentionally unbound — the `WriteXDR + ReadXDR` requirement
 /// is deferred to the `Mintable` trait so that recursive contract_types can
 /// implement `MintableType` without triggering trait-solver overflow.
+#[diagnostic::on_unimplemented(
+    note = "a `#[contract_type]` is mintable only when every field type is; `Opaque` and `AnyOf` are not, so mark a type that holds a `Signed<Opaque>` or `Signed<AnyOf<..>>` `#[contract_type(mint = false)]`"
+)]
 pub trait MintableType: Sized + WriteXDR + for<'r> ReadXDR<'r> {
     type Preimage;
 }
