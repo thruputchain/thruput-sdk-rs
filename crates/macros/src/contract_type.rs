@@ -9,6 +9,10 @@ use syn::Item;
 pub struct ContractTypeArgs {
     pub name: Option<SpannedValue<String>>,
     pub export: Option<bool>,
+    /// `mint = false`: no preimage mirror and no `Mintable` impls, for a
+    /// type that is never a token payload, such as a call result that holds
+    /// a `Signed<Opaque>`.
+    pub mint: Option<bool>,
 }
 
 pub fn expand(args: ContractTypeArgs, item: Item) -> TokenStream {
@@ -43,11 +47,14 @@ pub fn expand(args: ContractTypeArgs, item: Item) -> TokenStream {
             } else {
                 quote! {}
             };
-            let (preimage_mod, mintable_enum) =
+            let (preimage_mod, mintable_enum) = if args.mint == Some(false) {
+                (quote! {}, quote! {})
+            } else {
                 match generate_preimage_and_mintable_enum(&item, &shape) {
                     Ok(pair) => pair,
                     Err(err) => return err.into_compile_error(),
-                };
+                }
+            };
             let xdr_bound = shape.xdr_bound_attr(|ty| quote! { #ty });
             let owned_ref_arg = shape.owned_ref_arg(ident);
             quote! {
@@ -83,11 +90,14 @@ pub fn expand(args: ContractTypeArgs, item: Item) -> TokenStream {
                 expand_auth_handles_struct(&item, &shape, AuthWalk::Collect);
             let receive_auth =
                 expand_auth_handles_struct(&item, &shape, AuthWalk::Receive);
-            let (preimage_mod, mintable) =
+            let (preimage_mod, mintable) = if args.mint == Some(false) {
+                (quote! {}, quote! {})
+            } else {
                 match generate_preimage_and_mintable(&item, &shape) {
                     Ok(pair) => pair,
                     Err(err) => return err.into_compile_error(),
-                };
+                }
+            };
             let export_attr = if args.export == Some(true) {
                 quote! { #[contract_type_spec(export)] }
             } else {
