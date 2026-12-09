@@ -29,6 +29,9 @@ thruput-xdr = { workspace = true, features = ["std", "xdrs"] }
 # compiles at all is the proof `#[contract_type_spec(crate = "...")]` breaks
 # the cycle.
 [dev-dependencies]
+# Gives tokens parsed from a string source locations, which the
+# `guest_spans` tests check for.
+proc-macro2 = { version = "1.0.92", features = ["span-locations"] }
 thruput-contract-spec = { workspace = true }
 xdrs = { workspace = true }
 

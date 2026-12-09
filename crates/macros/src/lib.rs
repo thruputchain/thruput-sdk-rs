@@ -16,6 +16,8 @@ mod contract_type;
 mod derive_contract_type_spec;
 mod derive_event;
 mod derive_exn;
+#[cfg(test)]
+mod guest_spans;
 mod static_hash;
 
 /// Early check that all enum variants have explicit discriminants.
