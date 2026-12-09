@@ -471,8 +471,8 @@ pub fn generate_method(
     // the caller supplied, which are this frame's auth token ids 0..N-1.
     //
     // Both calls here (wrapper -> fetch, and the handler body itself) are
-    // direct. That is load-bearing for the chain's funcref-table cap (64
-    // initial elements): passing the handler to the SDK as a closure or
+    // direct, which keeps contracts within the chain's funcref-table cap
+    // (64 initial elements): passing the handler to the SDK as a closure or
     // `fn` pointer reifies one table slot per entrypoint, which pushed
     // many-entrypoint contracts past the cap. The shared machinery stays
     // one copy per contract because the fetch fn is non-generic and
