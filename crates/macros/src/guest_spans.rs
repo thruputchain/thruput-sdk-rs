@@ -1,26 +1,28 @@
-//! Guest-only macro output must not carry source spans.
-//!
-//! rust-analyzer shows an item behind a cfg that is off on the host as
-//! inactive code at the source spans of its tokens. If such an item carries
-//! the contract author's tokens, the editor fades the author's code. See
+//! Guest-only macro output must not carry source spans; see
 //! `common::util::relocate_to_call_site`.
 //!
-//! These tests parse the input from a string, so its tokens have source
-//! text (with the `span-locations` feature of proc-macro2). Tokens that
-//! `quote!` makes, and tokens with the call-site span, have none.
+//! The tests parse author input from strings, starting on line 2. With the
+//! `span-locations` feature of proc-macro2, author tokens then have line 2
+//! or later. Generated tokens have the call-site span, or, for literals that
+//! `quote!` parses from text, line 1.
 
 use crate::common::config::Config;
 use darling::FromMeta;
 use darling::ast::NestedMeta;
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
+/// Parses author input so that it starts on line 2.
+fn input(source: &str) -> TokenStream {
+    format!("\n{source}").parse().unwrap()
+}
+
 fn parse_config(attrs: &str) -> Config {
-    let tokens: TokenStream = attrs.parse().unwrap();
-    Config::from_list(&NestedMeta::parse_meta_list(tokens).unwrap()).unwrap()
+    Config::from_list(&NestedMeta::parse_meta_list(input(attrs)).unwrap())
+        .unwrap()
 }
 
 fn parse<T: syn::parse::Parse>(source: &str) -> T {
-    syn::parse_str(source).unwrap()
+    syn::parse2(input(source)).unwrap()
 }
 
 /// Whether the cfg predicate holds on a host build without the
@@ -139,11 +141,11 @@ fn host_off_items(tokens: TokenStream, out: &mut Vec<TokenStream>) {
     }
 }
 
-/// Returns the text of every token in `tokens` that has a source span.
+/// Returns the text of every token in `tokens` with a span in author input.
 fn source_spanned(tokens: TokenStream) -> Vec<String> {
     let mut found = Vec::new();
     for tree in tokens {
-        if tree.span().source_text().is_some() {
+        if tree.span().start().line >= 2 {
             found.push(tree.to_string());
         }
         if let TokenTree::Group(group) = tree {
@@ -184,7 +186,7 @@ fn source_spans_are_detected() {
 
 #[test]
 fn relocate_to_call_site_clears_nested_spans() {
-    let tokens: TokenStream = "a (b [c { d }])".parse().unwrap();
+    let tokens = input("a (b [c { d }])");
     assert_eq!(source_spanned(tokens.clone()).len(), 7);
     let respanned = crate::common::util::relocate_to_call_site(tokens.clone());
     assert!(source_spanned(respanned.clone()).is_empty());
@@ -227,54 +229,25 @@ fn bare_impl_contract() {
     ));
 }
 
-/// Returns the value of each `const METHOD` item in `tokens`, at any depth.
-fn method_consts(tokens: TokenStream, out: &mut Vec<TokenStream>) {
-    let trees: Vec<TokenTree> = tokens.into_iter().collect();
-    for (i, tree) in trees.iter().enumerate() {
-        match tree {
-            TokenTree::Ident(ident)
-                if ident == "METHOD"
-                    && matches!(
-                        trees.get(i.wrapping_sub(1)),
-                        Some(TokenTree::Ident(kw)) if kw == "const"
-                    ) =>
-            {
-                out.push(
-                    trees[i..]
-                        .iter()
-                        .skip_while(
-                            |t| !matches!(t, TokenTree::Punct(p) if p.as_char() == '='),
-                        )
-                        .skip(1)
-                        .take_while(
-                            |t| !matches!(t, TokenTree::Punct(p) if p.as_char() == ';'),
-                        )
-                        .cloned()
-                        .collect(),
-                );
-            }
-            TokenTree::Group(group) => method_consts(group.stream(), out),
-            _ => {}
-        }
-    }
-}
-
 #[test]
-fn method_spec_keeps_signature_locations() {
-    // `line!()` expands at its token's location, so the spec must see the
-    // same location as the signature, or it advertises another array length.
+fn macro_invocations_keep_their_spans() {
+    // `line!()` expands at its own location, so the spec must see the
+    // signature's location, or it advertises another array length.
     let output = contract(
         "",
-        "impl Contract {\n pub fn take(data: [u8; line!() as usize]) {}\n}",
+        "impl Contract {\n pub fn take(data: [u8; ::core::line!() as usize]) {}\n}",
     );
-    let mut consts = Vec::new();
-    method_consts(output.clone(), &mut consts);
-    assert_eq!(consts.len(), 1, "{output}");
-    assert!(
-        source_spanned(consts.remove(0)).contains(&"line".to_string()),
-        "the method spec lost the signature's locations"
-    );
-    assert_host_off_items_respanned(output);
+    let mut items = Vec::new();
+    host_off_items(output, &mut items);
+    let spanned: Vec<String> =
+        items.into_iter().flat_map(source_spanned).collect();
+    // Each copy of the call keeps the span of every token, and nothing else
+    // does.
+    let call = [":", ":", "core", ":", ":", "line", "!", "()"];
+    assert!(!spanned.is_empty(), "the guest items lost the call's spans");
+    for copy in spanned.chunks(call.len()) {
+        assert_eq!(copy, call);
+    }
 }
 
 #[test]
@@ -316,7 +289,7 @@ fn derive_event() {
 fn derive_contract_type_spec() {
     assert_host_off_items_respanned(
         crate::derive_contract_type_spec::expand(&parse(
-            "#[contract_type_spec(export)] struct Receipt { amount: Amount, payer: Address }",
+            "#[contract_type_spec(export, crate = \"::thruput_sdk\")] struct Receipt { amount: Amount, payer: Address }",
         ))
         .unwrap(),
     );

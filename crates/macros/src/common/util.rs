@@ -195,44 +195,73 @@ pub fn validate_wire_crate_name(
     Ok(())
 }
 
-/// Gives every token in `tokens` the macro call-site span, except `$crate`.
+/// Gives the tokens of a guest-only item the macro call-site span, so
+/// rust-analyzer does not fade the contract author's code as inactive.
 ///
-/// Use this on generated items behind a `#[cfg]` that is off on host
-/// builds, such as `target_arch = "riscv32"` or `feature = "entrypoints"`.
-/// rust-analyzer shows a disabled item as inactive code at the source
-/// locations of its tokens. Without this, the contract author's own type,
-/// trait, and method names look faded in the editor.
-///
-/// `$crate` keeps its span, because its span selects the crate it resolves
-/// to. The tokens these items take from contract source are types, paths,
-/// and item names, and `$crate` is the only one of them that hygiene
-/// resolves. Do not use `Span::located_at` or `Span::resolved_at` here:
-/// rust-analyzer maps tokens with a mixed span to wrong source locations,
-/// and fades unrelated code.
-///
-/// Location-dependent macros, such as `line!()`, expand at the call site in
-/// the result. Do not relocate tokens whose value goes into a contract
-/// spec; keep them in an ungated item and refer to it.
+/// Two kinds of tokens keep their span, because their meaning depends on it:
+/// `$crate`, which resolves to the crate of its span, and macro invocations,
+/// whose expansion can read their location, as `line!()` does. Do not use
+/// `Span::located_at` or `Span::resolved_at` instead: rust-analyzer maps
+/// tokens with a mixed span to wrong source locations.
 pub fn relocate_to_call_site(tokens: TokenStream) -> TokenStream {
     use proc_macro2::{Group, Span, TokenTree};
 
-    tokens
-        .into_iter()
-        .map(|tree| {
-            let mut tree = match tree {
-                TokenTree::Ident(ident) if ident == "$crate" => {
-                    return TokenTree::Ident(ident);
-                }
-                TokenTree::Group(group) => TokenTree::Group(Group::new(
-                    group.delimiter(),
-                    relocate_to_call_site(group.stream()),
-                )),
-                other => other,
-            };
-            tree.set_span(Span::call_site());
-            tree
-        })
-        .collect()
+    let mut trees: Vec<TokenTree> = tokens.into_iter().collect();
+    let keep = spans_to_keep(&trees);
+    for (tree, keep) in trees.iter_mut().zip(keep) {
+        if keep {
+            continue;
+        }
+        if let TokenTree::Group(group) = tree {
+            *tree = TokenTree::Group(Group::new(
+                group.delimiter(),
+                relocate_to_call_site(group.stream()),
+            ));
+        }
+        tree.set_span(Span::call_site());
+    }
+    trees.into_iter().collect()
+}
+
+/// Marks `$crate` and the tokens of each macro invocation: its path, `!`,
+/// and argument group.
+fn spans_to_keep(trees: &[proc_macro2::TokenTree]) -> Vec<bool> {
+    use proc_macro2::TokenTree;
+
+    let is_punct = |i: usize, c: char| matches!(trees.get(i), Some(TokenTree::Punct(p)) if p.as_char() == c);
+    let is_ident =
+        |i: usize| matches!(trees.get(i), Some(TokenTree::Ident(_)));
+
+    let mut keep: Vec<bool> = trees
+        .iter()
+        .map(|tree| matches!(tree, TokenTree::Ident(ident) if ident == "$crate"))
+        .collect();
+    for bang in 1..trees.len() {
+        let is_call = is_punct(bang, '!')
+            && is_ident(bang - 1)
+            && matches!(trees.get(bang + 1), Some(TokenTree::Group(_)));
+        if !is_call {
+            continue;
+        }
+        keep[bang] = true;
+        keep[bang + 1] = true;
+        // Walk back over the path: `ident`, then any `:: ident` before it,
+        // and a leading `::`.
+        let mut start = bang - 1;
+        while start >= 2
+            && is_punct(start - 1, ':')
+            && is_punct(start - 2, ':')
+        {
+            start -= 2;
+            if start >= 1 && is_ident(start - 1) {
+                start -= 1;
+            } else {
+                break;
+            }
+        }
+        keep[start..bang].fill(true);
+    }
+    keep
 }
 
 #[cfg(test)]
