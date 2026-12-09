@@ -1,5 +1,6 @@
 use super::common;
 use common::type_params::TypeParams;
+use common::util::respan_call_site;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
@@ -40,6 +41,14 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
             acc = #krate::__contract_spec::mix_anchor_fn(acc, #anchor);
         }
     });
+    let rv32_anchor_body = respan_call_site(quote! {
+        #[cfg(target_arch = "riscv32")]
+        {
+            let mut acc = 0usize;
+            #(#anchor_stmts)*
+            acc
+        }
+    });
     let anchor_fn_ident = format_ident!("__thruput_spec_anchor_fn_{ident}");
     let type_ref_impl =
         type_ref_impl_tokens(&krate, ident, &params, &anchor_fn_ident);
@@ -62,12 +71,7 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
             unsafe(link_section = "thruputspecanchortextv0")
         )]
         pub fn #anchor_fn_ident() -> usize {
-            #[cfg(target_arch = "riscv32")]
-            {
-                let mut acc = 0usize;
-                #(#anchor_stmts)*
-                acc
-            }
+            #rv32_anchor_body
             #[cfg(not(target_arch = "riscv32"))]
             {
                 0usize
@@ -227,14 +231,7 @@ fn emit_raw_typedef_fragment(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    quote! {
-        #[doc(hidden)]
-        pub const #fragment_ident: #krate::__contract_spec::SpecFragmentView<'static> =
-            #fragment_variant;
-
-        #[doc(hidden)]
-        const #raw_len_ident: usize = #fragment_ident.const_txs_size();
-
+    let rv32_fragment = respan_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
         #[unsafe(link_section = "thruputspecrawv6")]
@@ -247,6 +244,16 @@ fn emit_raw_typedef_fragment(
             #fragment_ident.const_write_txs(&mut w);
             w.into_bytes()
         };
+    });
+    quote! {
+        #[doc(hidden)]
+        pub const #fragment_ident: #krate::__contract_spec::SpecFragmentView<'static> =
+            #fragment_variant;
+
+        #[doc(hidden)]
+        const #raw_len_ident: usize = #fragment_ident.const_txs_size();
+
+        #rv32_fragment
     }
 }
 

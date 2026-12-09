@@ -195,6 +195,32 @@ pub fn validate_wire_crate_name(
     Ok(())
 }
 
+/// Sets the span of every token in `tokens` to the macro call site.
+///
+/// Use this on generated items behind a `#[cfg]` that is off on host
+/// builds, such as `target_arch = "riscv32"` or `feature = "entrypoints"`.
+/// rust-analyzer shows a disabled item as inactive code at the source spans
+/// of its tokens. Without this, the contract author's own type, trait, and
+/// method names look faded in the editor.
+pub fn respan_call_site(tokens: TokenStream) -> TokenStream {
+    use proc_macro2::{Group, Span, TokenTree};
+
+    tokens
+        .into_iter()
+        .map(|tree| {
+            let mut tree = match tree {
+                TokenTree::Group(group) => TokenTree::Group(Group::new(
+                    group.delimiter(),
+                    respan_call_site(group.stream()),
+                )),
+                other => other,
+            };
+            tree.set_span(Span::call_site());
+            tree
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

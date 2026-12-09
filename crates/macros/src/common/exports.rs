@@ -83,6 +83,8 @@ pub fn generate(
         } else {
             interface_id_literal(iface_name, &iface_vers)
         };
+        // The record macro also emits `#id_lit` into an rv32-only static.
+        let id_lit = respan_call_site(id_lit);
         quote! {
             #[cfg(any(not(target_arch = "riscv32"), feature = "entrypoints"))]
             ::thruput_sdk::__interface_record!(#id_lit);
@@ -546,15 +548,12 @@ pub fn generate_method(
     // linker script brackets and `_start`'s dispatcher scans at runtime,
     // instead of exporting a per-method symbol.
     let rv32_entry_static = format_ident!("__THRUPUT_RV32_ENTRY_{}", ident);
-    Ok(quote! {
-
+    let entrypoint_items = respan_call_site(quote! {
         #[doc=#export_docstr]
         #[cfg(feature = "entrypoints")]
         pub extern "C" fn #extern_name() {
             #internal_name()
         }
-
-        #guards
 
         // rv32 guest dispatch: place this method's Entrypoint record in the
         // dispatch-table input section. Naming is owned by the SDK end-to-end:
@@ -571,6 +570,11 @@ pub fn generate_method(
                 method_id: #method_id_lit,
                 wrapper: #extern_name,
             };
+    });
+    Ok(quote! {
+        #entrypoint_items
+
+        #guards
 
         #inline
         #[allow(non_snake_case)]
@@ -611,7 +615,7 @@ fn generate_entrypoint_guards(
         format_ident!("__THRUPUT_ENTRY_NAME_GUARD_CRATE_{}", ident);
     let scoped_id_guard_ident =
         format_ident!("__THRUPUT_ENTRY_ID_GUARD_CRATE_{}", ident);
-    quote! {
+    let rv32_guards = respan_call_site(quote! {
         // rv32 duplicate-entrypoint guards: two zero-sized symbols per
         // method (symtab-only — neither reaches the lowered image) so a
         // colliding dispatch ID fails the build instead of producing two
@@ -645,6 +649,9 @@ fn generate_entrypoint_guards(
         #[unsafe(export_name = #id_guard_name)]
         #[allow(non_upper_case_globals)]
         static #id_guard_ident: () = ();
+    });
+    quote! {
+        #rv32_guards
 
         // Crate-scoped twins of the two guards above, emitted on EVERY
         // target and without the entrypoints feature gate, so a duplicate

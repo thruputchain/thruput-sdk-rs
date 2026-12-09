@@ -1,6 +1,7 @@
 use crate::common::contract::{
     contract_type_anchor_token, contract_type_view_tokens,
 };
+use crate::common::util::respan_call_site;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::spanned::Spanned;
@@ -145,6 +146,14 @@ fn emit_event_spec(
             acc = ::thruput_sdk::__contract_spec::mix_anchor_fn(acc, #anchor);
         }
     });
+    let rv32_anchor_body = respan_call_site(quote! {
+        #[cfg(target_arch = "riscv32")]
+        {
+            let mut acc = 0usize;
+            #(#anchor_stmts)*
+            acc
+        }
+    });
 
     let exported_fragment = if export {
         emit_exported_event_fragment(ident, &def_ident, &anchor_fn_ident)
@@ -171,12 +180,7 @@ fn emit_event_spec(
             unsafe(link_section = "thruputspecanchortextv0")
         )]
         pub fn #anchor_fn_ident() -> usize {
-            #[cfg(target_arch = "riscv32")]
-            {
-                let mut acc = 0usize;
-                #(#anchor_stmts)*
-                acc
-            }
+            #rv32_anchor_body
             #[cfg(not(target_arch = "riscv32"))]
             {
                 0usize
@@ -216,14 +220,7 @@ fn emit_exported_event_fragment(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    quote! {
-        #[doc(hidden)]
-        pub const #fragment_ident: ::thruput_sdk::__contract_spec::SpecFragmentView<'static> =
-            ::thruput_sdk::__contract_spec::SpecFragmentView::ExportedEvent(#def_ident);
-
-        #[doc(hidden)]
-        const #raw_len_ident: usize = #fragment_ident.const_txs_size();
-
+    let rv32_items = respan_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
         #[unsafe(link_section = "thruputspecrawv6")]
@@ -252,6 +249,16 @@ fn emit_exported_event_fragment(
             static __THRUPUT_EVENT_SPEC_ANCHORS: [fn() -> usize; 1] =
                 [#anchor_fn_ident];
         };
+    });
+    quote! {
+        #[doc(hidden)]
+        pub const #fragment_ident: ::thruput_sdk::__contract_spec::SpecFragmentView<'static> =
+            ::thruput_sdk::__contract_spec::SpecFragmentView::ExportedEvent(#def_ident);
+
+        #[doc(hidden)]
+        const #raw_len_ident: usize = #fragment_ident.const_txs_size();
+
+        #rv32_items
     }
 }
 

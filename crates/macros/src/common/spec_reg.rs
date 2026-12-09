@@ -4,6 +4,7 @@ use super::contract::{
     method_anchor_tokens, method_arg_spec_tokens, method_return_spec_token,
     throws_anchor_tokens, throws_spec_tokens,
 };
+use super::util::respan_call_site;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::Result;
@@ -260,7 +261,7 @@ fn generate_trait_method_fragments_tokens(
 ) -> TokenStream {
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    quote! {
+    respan_call_site(quote! {
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -315,7 +316,7 @@ fn generate_trait_method_fragments_tokens(
                 w.into_bytes()
             };
         };
-    }
+    })
 }
 
 /// Emits `SpecEvent` fragments for the events declared on a contract trait
@@ -328,7 +329,7 @@ fn generate_trait_event_fragments_tokens(
 ) -> TokenStream {
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    quote! {
+    respan_call_site(quote! {
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const EVENTS: &[::thruput_sdk::__contract_spec::ContractEventDefView<'static>] =
@@ -365,7 +366,7 @@ fn generate_trait_event_fragments_tokens(
                 w.into_bytes()
             };
         };
-    }
+    })
 }
 
 /// The cfg gate for an interface's *candidate* spec fragments (interface,
@@ -438,7 +439,7 @@ fn generate_carrier_method_fragments_tokens(
     let cfg = target_cfg();
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    quote! {
+    respan_call_site(quote! {
         #[cfg(#cfg)]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -491,7 +492,7 @@ fn generate_carrier_method_fragments_tokens(
                 w.into_bytes()
             };
         };
-    }
+    })
 }
 
 /// Emit an `InterfaceAnchor` fragment for `(name, version)` under `cfg`. The
@@ -626,7 +627,7 @@ pub fn emit_raw_fragment_tokens_with_cfg(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    quote! {
+    respan_call_site(quote! {
         #[cfg(#cfg_guard)]
         const _: () = {
             const FRAGMENT: ::thruput_sdk::__contract_spec::SpecFragmentView<'static> =
@@ -647,7 +648,7 @@ pub fn emit_raw_fragment_tokens_with_cfg(
             #[cfg_attr(target_arch = "riscv32", used)]
             pub static RAW_SPEC_FRAGMENT: [u8; RAW_LEN] = RAW_FRAGMENT;
         };
-    }
+    })
 }
 
 fn emit_root_anchor_tokens(
@@ -659,7 +660,7 @@ fn emit_root_anchor_tokens(
     }
 
     let count = anchor_roots.len();
-    Some(quote! {
+    Some(respan_call_site(quote! {
         #[cfg(#cfg)]
         const _: () = {
             // This table is a link-time GC root only; contract code never
@@ -674,7 +675,7 @@ fn emit_root_anchor_tokens(
                 #(#anchor_roots),*
             ];
         };
-    })
+    }))
 }
 
 #[cfg(test)]
