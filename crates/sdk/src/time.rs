@@ -90,12 +90,11 @@
 //! passed to a contract. Convert at the edge of host code with
 //! [`TimeSpan::from_duration`] and `Duration::from`.
 //!
-//! Host code that holds a timepoint as a number, such as a test that pins
-//! the block's time, converts with `TimePoint::from_unix_nanos` and
-//! `TimePoint::as_unix_nanos`. Neither exists in a contract's `riscv32`
-//! build: a contract takes a timepoint as a [`TimePoint`], from the block,
-//! an argument or storage. Contract code that calls one passes its native
-//! tests and then fails `thruput build`.
+//! Code that holds a timepoint as a number, such as a test that pins the
+//! block's time, converts with `TimePoint::from_unix_nanos` and
+//! `TimePoint::as_unix_nanos`, which name the unit. A contract rarely needs
+//! them: it takes a timepoint as a [`TimePoint`], from the block, an
+//! argument or storage.
 
 use crate::types::{TimePoint, TimeSpan};
 
