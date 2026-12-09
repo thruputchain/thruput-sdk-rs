@@ -13,6 +13,9 @@ workarounds help.
 
 This workspace has no dependencies. It does not use the SDK.
 
+[BACKGROUND.md](BACKGROUND.md) lists related rust-analyzer issues and the
+`allow` workaround.
+
 ## Layout
 
 - `span-macros` holds three attribute macros for an `impl` block. Each macro
