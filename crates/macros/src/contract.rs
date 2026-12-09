@@ -32,7 +32,7 @@ pub fn apply(
     apply_with_config(&contract, &config)
 }
 
-pub(crate) fn apply_with_config(
+fn apply_with_config(
     item: &syn::Item,
     config: &Config,
 ) -> Result<TokenStream2> {

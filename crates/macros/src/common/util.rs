@@ -268,6 +268,44 @@ fn spans_to_keep(trees: &[proc_macro2::TokenTree]) -> Vec<bool> {
 mod tests {
     use super::*;
 
+    /// The text of each token with a span in `input`'s source. Input starts
+    /// on line 2, and call-site spans are on line 1 or below.
+    fn source_spanned(tokens: TokenStream) -> Vec<String> {
+        let mut found = Vec::new();
+        for tree in tokens {
+            if tree.span().start().line >= 2 {
+                found.push(tree.to_string());
+            }
+            if let proc_macro2::TokenTree::Group(group) = tree {
+                found.extend(source_spanned(group.stream()));
+            }
+        }
+        found
+    }
+
+    fn input(source: &str) -> TokenStream {
+        format!("\n{source}").parse().unwrap()
+    }
+
+    #[test]
+    fn relocate_to_call_site_moves_nested_tokens() {
+        let tokens = input("a (b [c { d }])");
+        assert_eq!(source_spanned(tokens.clone()).len(), 7);
+        let relocated = relocate_to_call_site(tokens.clone());
+        assert_eq!(source_spanned(relocated.clone()), Vec::<String>::new());
+        assert_eq!(relocated.to_string(), tokens.to_string());
+    }
+
+    #[test]
+    fn relocate_to_call_site_keeps_macro_invocations() {
+        let relocated =
+            relocate_to_call_site(input("[u8; ::core::line!() as usize]"));
+        assert_eq!(
+            source_spanned(relocated),
+            [":", ":", "core", ":", ":", "line", "!", "()"]
+        );
+    }
+
     #[test]
     fn a_spec_name_without_a_path_separator_is_accepted() {
         validate_spec_name(proc_macro2::Span::call_site(), "SpecPayload")
