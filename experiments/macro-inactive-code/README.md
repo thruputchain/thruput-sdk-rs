@@ -56,7 +56,7 @@ The rust-analyzer CLI reports the same diagnostic without an editor:
 
 ```sh
 cd experiments/macro-inactive-code
-rust-analyzer diagnostics . 2>/dev/null | tr '\b' '\n' | grep 'Ra("inactive-code"'
+rust-analyzer diagnostics . 2>/dev/null | tr '\b' '\n' | grep -E '"inactive.code"'
 ```
 
 Line and column numbers in the output start at 0.

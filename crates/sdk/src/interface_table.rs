@@ -171,11 +171,13 @@ mod rv32 {
 macro_rules! __interface_record {
     ($id:expr) => {
         const _: () = {
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(target_arch = "riscv32")]
             #[used]
             #[unsafe(link_section = "thruput_rv32_interfaces")]
             static __THRUPUT_INTERFACE_RECORD: $crate::InterfaceId = $id;
 
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(not(target_arch = "riscv32"))]
             #[$crate::__linkme::distributed_slice(
                 $crate::interface_table::HOST_RECORDS

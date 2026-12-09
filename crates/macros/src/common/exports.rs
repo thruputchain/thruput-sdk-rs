@@ -84,6 +84,7 @@ pub fn generate(
             interface_id_literal(iface_name, &iface_vers)
         };
         quote! {
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(any(not(target_arch = "riscv32"), feature = "entrypoints"))]
             ::thruput_sdk::__interface_record!(#id_lit);
         }
@@ -177,6 +178,7 @@ pub fn generate(
             disc
         );
         let registration = quote! {
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(not(target_arch = "riscv32"))]
             #[::thruput_sdk::__linkme::distributed_slice(::thruput_sdk::storage::STORAGE_DOMAINS)]
             #[linkme(crate = ::thruput_sdk::__linkme)]
@@ -195,6 +197,7 @@ pub fn generate(
         // gets no storage-domain collision detection (and no warning). Keep lib
         // tests enabled for the guarantee to hold.
         let test = quote! {
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(all(test, not(target_arch = "riscv32")))]
             #[test]
             #[allow(non_snake_case)]
@@ -549,6 +552,7 @@ pub fn generate_method(
     Ok(quote! {
 
         #[doc=#export_docstr]
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(feature = "entrypoints")]
         pub extern "C" fn #extern_name() {
             #internal_name()
@@ -562,6 +566,7 @@ pub fn generate_method(
         // (link/thruput-rv32.ld) KEEPs and brackets it, and
         // rv32-runtime/src/start.rs walks it. `#[used]` keeps the static
         // through codegen/LTO; KEEP() covers --gc-sections.
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(all(feature = "entrypoints", target_arch = "riscv32"))]
         #[used]
         #[unsafe(link_section = "thruput_rv32_entrypoints")]
@@ -627,6 +632,7 @@ fn generate_entrypoint_guards(
         // naming the interface and method:
         //   error: symbol `__thruput_entrypoint::Ledger::0.4::clash`
         //          is already defined
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(all(feature = "entrypoints", target_arch = "riscv32"))]
         #[used]
         #[unsafe(export_name = #link_name)]
@@ -640,6 +646,7 @@ fn generate_entrypoint_guards(
         // hashes collide to one dispatch ID (including an adversarially
         // constructed collision) produce different readable symbols — only
         // this guard turns that case into a build error.
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(all(feature = "entrypoints", target_arch = "riscv32"))]
         #[used]
         #[unsafe(export_name = #id_guard_name)]
