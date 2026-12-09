@@ -1,3 +1,0 @@
-/target/
-# No dependencies, so no lockfile; a tracked lockfile would need a cooldown policy.
-/Cargo.lock

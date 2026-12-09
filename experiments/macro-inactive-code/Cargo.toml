@@ -1,3 +1,0 @@
-[workspace]
-members = ["span-macros", "span-user"]
-resolver = "3"
