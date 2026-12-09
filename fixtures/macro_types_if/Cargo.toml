@@ -1,0 +1,28 @@
+[package]
+name = "macro_types_if"
+description = "Library fixture: a macro_rules macro that generates a contract type whose fields name this crate's types through $crate"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+[dependencies]
+thruput-sdk = { workspace = true }
+
+# A type library; macro_types_user builds it.
+[package.metadata.gnaw]
+kind = "library"

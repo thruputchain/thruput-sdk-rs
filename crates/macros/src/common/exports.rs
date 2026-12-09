@@ -84,7 +84,7 @@ pub fn generate(
             interface_id_literal(iface_name, &iface_vers)
         };
         // The record macro also emits `#id_lit` into an rv32-only static.
-        let id_lit = respan_call_site(id_lit);
+        let id_lit = relocate_to_call_site(id_lit);
         quote! {
             #[cfg(any(not(target_arch = "riscv32"), feature = "entrypoints"))]
             ::thruput_sdk::__interface_record!(#id_lit);
@@ -548,7 +548,7 @@ pub fn generate_method(
     // linker script brackets and `_start`'s dispatcher scans at runtime,
     // instead of exporting a per-method symbol.
     let rv32_entry_static = format_ident!("__THRUPUT_RV32_ENTRY_{}", ident);
-    let entrypoint_items = respan_call_site(quote! {
+    let entrypoint_items = relocate_to_call_site(quote! {
         #[doc=#export_docstr]
         #[cfg(feature = "entrypoints")]
         pub extern "C" fn #extern_name() {
@@ -615,7 +615,7 @@ fn generate_entrypoint_guards(
         format_ident!("__THRUPUT_ENTRY_NAME_GUARD_CRATE_{}", ident);
     let scoped_id_guard_ident =
         format_ident!("__THRUPUT_ENTRY_ID_GUARD_CRATE_{}", ident);
-    let rv32_guards = respan_call_site(quote! {
+    let rv32_guards = relocate_to_call_site(quote! {
         // rv32 duplicate-entrypoint guards: two zero-sized symbols per
         // method (symtab-only — neither reaches the lowered image) so a
         // colliding dispatch ID fails the build instead of producing two

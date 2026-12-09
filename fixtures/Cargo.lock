@@ -679,6 +679,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "macro_types_if"
+version = "0.4.0"
+dependencies = [
+ "thruput-sdk",
+]
+
+[[package]]
+name = "macro_types_user"
+version = "0.4.0"
+dependencies = [
+ "macro_types_if",
+ "macro_types_user",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "mem_intrinsics"
 version = "0.4.0"
 dependencies = [

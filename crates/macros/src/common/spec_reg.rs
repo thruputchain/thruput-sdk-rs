@@ -1,10 +1,9 @@
 use super::config::Config;
 use super::contract::{
     ConfiguredContract, ContractSrc, Method, effective_interface_name,
-    method_anchor_tokens, method_arg_spec_tokens, method_return_spec_token,
-    throws_anchor_tokens, throws_spec_tokens,
+    method_anchor_tokens, throws_anchor_tokens, throws_spec_tokens,
 };
-use super::util::respan_call_site;
+use super::util::relocate_to_call_site;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::Result;
@@ -261,7 +260,7 @@ fn generate_trait_method_fragments_tokens(
 ) -> TokenStream {
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    respan_call_site(quote! {
+    relocate_to_call_site(quote! {
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -329,7 +328,7 @@ fn generate_trait_event_fragments_tokens(
 ) -> TokenStream {
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    respan_call_site(quote! {
+    relocate_to_call_site(quote! {
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const EVENTS: &[::thruput_sdk::__contract_spec::ContractEventDefView<'static>] =
@@ -439,7 +438,7 @@ fn generate_carrier_method_fragments_tokens(
     let cfg = target_cfg();
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
-    respan_call_site(quote! {
+    relocate_to_call_site(quote! {
         #[cfg(#cfg)]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -585,6 +584,11 @@ fn generate_interface_fragment_tokens(
     )
 }
 
+/// The method view is a constant outside the guest-only fragment, so its
+/// type tokens keep their source locations: a location-dependent macro in a
+/// signature, such as `line!()`, gives the spec the same value as the
+/// signature. The fragment itself is relocated; see
+/// [`relocate_to_call_site`].
 fn generate_method_fragment_tokens(
     cfg: &TokenStream,
     interface_name: TokenStream,
@@ -592,31 +596,31 @@ fn generate_method_fragment_tokens(
     declared_by: TokenStream,
     method: &impl Method,
 ) -> Result<TokenStream> {
-    let method_name = method.sig().ident.to_string();
-    let args = method_arg_spec_tokens(method)?;
-    let return_type = method_return_spec_token(method)?;
-    let effect = super::contract::method_effect_tokens(method)?;
-
-    Ok(emit_raw_fragment_tokens_with_cfg(
+    let method_view = super::contract::method_spec_view_tokens(method)?;
+    let fragment = emit_raw_fragment_tokens_with_cfg(
         cfg.clone(),
-        quote! {{
-            const METHOD_ARGS: &[::thruput_sdk::__contract_spec::ContractFieldView<'static>] =
-                &[#(#args),*];
+        quote! {
             ::thruput_sdk::__contract_spec::SpecFragmentView::Method(
                 ::thruput_sdk::__contract_spec::SpecMethodFragmentView {
                     interface_name: #interface_name,
                     interface_version: #interface_version,
                     declared_by: #declared_by,
-                    method: ::thruput_sdk::__contract_spec::ContractSpecMethodView {
-                        name: #method_name,
-                        args: METHOD_ARGS,
-                        return_type: #return_type,
-                        effect: #effect,
-                    },
+                    method: METHOD,
                 }
             )
-        }},
-    ))
+        },
+    );
+
+    Ok(quote! {
+        const _: () = {
+            // Host builds do not read it.
+            #[allow(dead_code)]
+            const METHOD: ::thruput_sdk::__contract_spec::ContractSpecMethodView<'static> =
+                #method_view;
+
+            #fragment
+        };
+    })
 }
 
 pub fn emit_raw_fragment_tokens_with_cfg(
@@ -627,7 +631,7 @@ pub fn emit_raw_fragment_tokens_with_cfg(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    respan_call_site(quote! {
+    relocate_to_call_site(quote! {
         #[cfg(#cfg_guard)]
         const _: () = {
             const FRAGMENT: ::thruput_sdk::__contract_spec::SpecFragmentView<'static> =
@@ -660,7 +664,7 @@ fn emit_root_anchor_tokens(
     }
 
     let count = anchor_roots.len();
-    Some(respan_call_site(quote! {
+    Some(relocate_to_call_site(quote! {
         #[cfg(#cfg)]
         const _: () = {
             // This table is a link-time GC root only; contract code never

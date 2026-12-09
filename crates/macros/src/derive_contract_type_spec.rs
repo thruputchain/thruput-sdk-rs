@@ -1,6 +1,6 @@
 use super::common;
 use common::type_params::TypeParams;
-use common::util::respan_call_site;
+use common::util::relocate_to_call_site;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
@@ -41,7 +41,7 @@ pub fn expand(input: &syn::DeriveInput) -> syn::Result<TokenStream> {
             acc = #krate::__contract_spec::mix_anchor_fn(acc, #anchor);
         }
     });
-    let rv32_anchor_body = respan_call_site(quote! {
+    let rv32_anchor_body = relocate_to_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         {
             let mut acc = 0usize;
@@ -231,7 +231,7 @@ fn emit_raw_typedef_fragment(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    let rv32_fragment = respan_call_site(quote! {
+    let rv32_fragment = relocate_to_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
         #[unsafe(link_section = "thruputspecrawv6")]

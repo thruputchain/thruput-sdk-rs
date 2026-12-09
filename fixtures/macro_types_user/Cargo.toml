@@ -1,0 +1,35 @@
+[package]
+name = "macro_types_user"
+description = "Codegen fixture: a contract uses a contract type that a dependency's macro_rules macro generates with $crate field types"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev", "macro_types_if/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. The generated type's guest-only spec items build only
+# here, so this build is the regression check.
+[[bin]]
+name = "macro_types_user"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-sdk = { workspace = true }
+macro_types_if = { path = "../macro_types_if" }
+
+[dev-dependencies]
+macro_types_user = { path = ".", features = ["dev"] }

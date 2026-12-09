@@ -32,6 +32,8 @@ members = [
     "codegen_trait_noclient",
     "codegen_trait_client",
     "codegen_hygiene",
+    "macro_types_if",
+    "macro_types_user",
     "codegen_impl_noclient",
     "codegen_impl_client",
     "storage_errors",

@@ -3,7 +3,7 @@
 //! rust-analyzer shows an item behind a cfg that is off on the host as
 //! inactive code at the source spans of its tokens. If such an item carries
 //! the contract author's tokens, the editor fades the author's code. See
-//! `common::util::respan_call_site`.
+//! `common::util::relocate_to_call_site`.
 //!
 //! These tests parse the input from a string, so its tokens have source
 //! text (with the `span-locations` feature of proc-macro2). Tokens that
@@ -183,10 +183,10 @@ fn source_spans_are_detected() {
 }
 
 #[test]
-fn respan_call_site_clears_nested_spans() {
+fn relocate_to_call_site_clears_nested_spans() {
     let tokens: TokenStream = "a (b [c { d }])".parse().unwrap();
     assert_eq!(source_spanned(tokens.clone()).len(), 7);
-    let respanned = crate::common::util::respan_call_site(tokens.clone());
+    let respanned = crate::common::util::relocate_to_call_site(tokens.clone());
     assert!(source_spanned(respanned.clone()).is_empty());
     assert_eq!(respanned.to_string(), tokens.to_string());
 }
@@ -225,6 +225,56 @@ fn bare_impl_contract() {
         "emits(Transfer), throws(CounterError)",
         "impl Contract { pub fn increment(by: u32) -> u32 { by } }",
     ));
+}
+
+/// Returns the value of each `const METHOD` item in `tokens`, at any depth.
+fn method_consts(tokens: TokenStream, out: &mut Vec<TokenStream>) {
+    let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    for (i, tree) in trees.iter().enumerate() {
+        match tree {
+            TokenTree::Ident(ident)
+                if ident == "METHOD"
+                    && matches!(
+                        trees.get(i.wrapping_sub(1)),
+                        Some(TokenTree::Ident(kw)) if kw == "const"
+                    ) =>
+            {
+                out.push(
+                    trees[i..]
+                        .iter()
+                        .skip_while(
+                            |t| !matches!(t, TokenTree::Punct(p) if p.as_char() == '='),
+                        )
+                        .skip(1)
+                        .take_while(
+                            |t| !matches!(t, TokenTree::Punct(p) if p.as_char() == ';'),
+                        )
+                        .cloned()
+                        .collect(),
+                );
+            }
+            TokenTree::Group(group) => method_consts(group.stream(), out),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn method_spec_keeps_signature_locations() {
+    // `line!()` expands at its token's location, so the spec must see the
+    // same location as the signature, or it advertises another array length.
+    let output = contract(
+        "",
+        "impl Contract {\n pub fn take(data: [u8; line!() as usize]) {}\n}",
+    );
+    let mut consts = Vec::new();
+    method_consts(output.clone(), &mut consts);
+    assert_eq!(consts.len(), 1, "{output}");
+    assert!(
+        source_spanned(consts.remove(0)).contains(&"line".to_string()),
+        "the method spec lost the signature's locations"
+    );
+    assert_host_off_items_respanned(output);
 }
 
 #[test]

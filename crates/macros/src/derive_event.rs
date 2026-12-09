@@ -1,7 +1,7 @@
 use crate::common::contract::{
     contract_type_anchor_token, contract_type_view_tokens,
 };
-use crate::common::util::respan_call_site;
+use crate::common::util::relocate_to_call_site;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::spanned::Spanned;
@@ -146,7 +146,7 @@ fn emit_event_spec(
             acc = ::thruput_sdk::__contract_spec::mix_anchor_fn(acc, #anchor);
         }
     });
-    let rv32_anchor_body = respan_call_site(quote! {
+    let rv32_anchor_body = relocate_to_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         {
             let mut acc = 0usize;
@@ -220,7 +220,7 @@ fn emit_exported_event_fragment(
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
-    let rv32_items = respan_call_site(quote! {
+    let rv32_items = relocate_to_call_site(quote! {
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
         #[unsafe(link_section = "thruputspecrawv6")]

@@ -195,23 +195,37 @@ pub fn validate_wire_crate_name(
     Ok(())
 }
 
-/// Sets the span of every token in `tokens` to the macro call site.
+/// Gives every token in `tokens` the macro call-site span, except `$crate`.
 ///
 /// Use this on generated items behind a `#[cfg]` that is off on host
 /// builds, such as `target_arch = "riscv32"` or `feature = "entrypoints"`.
-/// rust-analyzer shows a disabled item as inactive code at the source spans
-/// of its tokens. Without this, the contract author's own type, trait, and
-/// method names look faded in the editor.
-pub fn respan_call_site(tokens: TokenStream) -> TokenStream {
+/// rust-analyzer shows a disabled item as inactive code at the source
+/// locations of its tokens. Without this, the contract author's own type,
+/// trait, and method names look faded in the editor.
+///
+/// `$crate` keeps its span, because its span selects the crate it resolves
+/// to. The tokens these items take from contract source are types, paths,
+/// and item names, and `$crate` is the only one of them that hygiene
+/// resolves. Do not use `Span::located_at` or `Span::resolved_at` here:
+/// rust-analyzer maps tokens with a mixed span to wrong source locations,
+/// and fades unrelated code.
+///
+/// Location-dependent macros, such as `line!()`, expand at the call site in
+/// the result. Do not relocate tokens whose value goes into a contract
+/// spec; keep them in an ungated item and refer to it.
+pub fn relocate_to_call_site(tokens: TokenStream) -> TokenStream {
     use proc_macro2::{Group, Span, TokenTree};
 
     tokens
         .into_iter()
         .map(|tree| {
             let mut tree = match tree {
+                TokenTree::Ident(ident) if ident == "$crate" => {
+                    return TokenTree::Ident(ident);
+                }
                 TokenTree::Group(group) => TokenTree::Group(Group::new(
                     group.delimiter(),
-                    respan_call_site(group.stream()),
+                    relocate_to_call_site(group.stream()),
                 )),
                 other => other,
             };
