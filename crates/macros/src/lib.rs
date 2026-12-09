@@ -4,12 +4,6 @@
 //! - Client-stub implementations for making contract calls
 //! - Guest method stubs and external symbols for calling into the contract
 //! - Test-registration code
-//!
-//! Every item these macros emit behind a `#[cfg]` also carries
-//! `#[allow(rust_analyzer::inactive_code)]`. Some of those items reuse the
-//! author's tokens, such as method names. When the cfg is off, rust-analyzer
-//! would otherwise mark the author's code as inactive through those tokens'
-//! spans.
 
 use darling::FromMeta;
 use proc_macro::TokenStream;
