@@ -196,70 +196,31 @@ pub fn validate_wire_crate_name(
 }
 
 /// Gives a guest-only item's tokens the call-site span, so editors do not
-/// fade the author's code. `$crate` and macro invocations, such as
-/// `line!()`, keep their spans, because their meaning depends on them.
-/// Other hygiene is not kept, such as a local binding in a const block that
-/// a `macro_rules!` boundary splits. `Span::located_at` would keep it, but
-/// it makes rust-analyzer fade unrelated lines.
+/// fade the author's code. `$crate` keeps its span, because the span selects
+/// its crate. A signature type whose value depends on token location or
+/// hygiene, such as `line!()`, can get a different value in the spec.
+/// `Span::located_at` would avoid that, but it makes rust-analyzer fade
+/// unrelated lines.
 pub fn relocate_to_call_site(tokens: TokenStream) -> TokenStream {
     use proc_macro2::{Group, Span, TokenTree};
 
-    let mut trees: Vec<TokenTree> = tokens.into_iter().collect();
-    let keep = spans_to_keep(&trees);
-    for (tree, keep) in trees.iter_mut().zip(keep) {
-        if keep {
-            continue;
-        }
-        if let TokenTree::Group(group) = tree {
-            *tree = TokenTree::Group(Group::new(
-                group.delimiter(),
-                relocate_to_call_site(group.stream()),
-            ));
-        }
-        tree.set_span(Span::call_site());
-    }
-    trees.into_iter().collect()
-}
-
-/// Marks `$crate` and the tokens of each macro invocation: its path, `!`,
-/// and argument group.
-fn spans_to_keep(trees: &[proc_macro2::TokenTree]) -> Vec<bool> {
-    use proc_macro2::TokenTree;
-
-    let is_punct = |i: usize, c: char| matches!(trees.get(i), Some(TokenTree::Punct(p)) if p.as_char() == c);
-    let is_ident =
-        |i: usize| matches!(trees.get(i), Some(TokenTree::Ident(_)));
-
-    let mut keep: Vec<bool> = trees
-        .iter()
-        .map(|tree| matches!(tree, TokenTree::Ident(ident) if ident == "$crate"))
-        .collect();
-    for bang in 1..trees.len() {
-        let is_call = is_punct(bang, '!')
-            && is_ident(bang - 1)
-            && matches!(trees.get(bang + 1), Some(TokenTree::Group(_)));
-        if !is_call {
-            continue;
-        }
-        keep[bang] = true;
-        keep[bang + 1] = true;
-        // Walk back over the path: `ident`, then any `:: ident` before it,
-        // and a leading `::`.
-        let mut start = bang - 1;
-        while start >= 2
-            && is_punct(start - 1, ':')
-            && is_punct(start - 2, ':')
-        {
-            start -= 2;
-            if start >= 1 && is_ident(start - 1) {
-                start -= 1;
-            } else {
-                break;
-            }
-        }
-        keep[start..bang].fill(true);
-    }
-    keep
+    tokens
+        .into_iter()
+        .map(|tree| {
+            let mut tree = match tree {
+                TokenTree::Ident(ident) if ident == "$crate" => {
+                    return TokenTree::Ident(ident);
+                }
+                TokenTree::Group(group) => TokenTree::Group(Group::new(
+                    group.delimiter(),
+                    relocate_to_call_site(group.stream()),
+                )),
+                other => other,
+            };
+            tree.set_span(Span::call_site());
+            tree
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -292,16 +253,6 @@ mod tests {
         let relocated = relocate_to_call_site(tokens.clone());
         assert_eq!(source_spanned(relocated.clone()), Vec::<String>::new());
         assert_eq!(relocated.to_string(), tokens.to_string());
-    }
-
-    #[test]
-    fn relocate_to_call_site_keeps_macro_invocations() {
-        let relocated =
-            relocate_to_call_site(input("[u8; ::core::line!() as usize]"));
-        assert_eq!(
-            source_spanned(relocated),
-            [":", ":", "core", ":", ":", "line", "!", "()"]
-        );
     }
 
     #[test]
