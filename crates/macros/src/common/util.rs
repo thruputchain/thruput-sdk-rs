@@ -198,7 +198,9 @@ pub fn validate_wire_crate_name(
 /// Gives a guest-only item's tokens the call-site span, so editors do not
 /// fade the author's code. `$crate` and macro invocations, such as
 /// `line!()`, keep their spans, because their meaning depends on them.
-/// `Span::located_at` would make rust-analyzer fade unrelated lines.
+/// Other hygiene is not kept, such as a local binding in a const block that
+/// a `macro_rules!` boundary splits. `Span::located_at` would keep it, but
+/// it makes rust-analyzer fade unrelated lines.
 pub fn relocate_to_call_site(tokens: TokenStream) -> TokenStream {
     use proc_macro2::{Group, Span, TokenTree};
 
