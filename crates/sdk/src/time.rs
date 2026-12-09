@@ -84,6 +84,32 @@
 //! spec shows them as `u64`. Changing a field that holds nanoseconds as a
 //! `u64` to either type changes neither a storage layout nor an ABI.
 //!
+//! Neither type converts to or from a bare integer, though, and nor does
+//! [`BlockHeight`](crate::BlockHeight), so a number never becomes a time
+//! without its unit being named. A contract cannot wrap one:
+//!
+//! ```compile_fail,E0624
+//! let span = thruput_sdk::TimeSpan::new(86_400);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let deadline: thruput_sdk::TimePoint = 1_700_000_000u64.into();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let height: thruput_sdk::BlockHeight = 1_000i64.into();
+//! ```
+//!
+//! or unwrap one:
+//!
+//! ```compile_fail,E0624
+//! let nanos = thruput_sdk::TimeSpan::from_secs(1).into_inner();
+//! ```
+//!
+//! ```compile_fail,E0614
+//! let nanos = *thruput_sdk::TimePoint::UNIX_EPOCH;
+//! ```
+//!
 //! # Host time
 //!
 //! [`core::time::Duration`] has no XDR form, so it cannot be stored or
