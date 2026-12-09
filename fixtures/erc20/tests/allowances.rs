@@ -558,13 +558,13 @@ fn current_height(env: &TestEnvironmentHandle) -> i64 {
         tx.call(&OWNER).run(thruput_sdk::block::get_block_height)
     });
     result.assert_success();
-    *result.assert_return_as::<BlockHeight>()
+    result.assert_return_as::<BlockHeight>().as_blocks()
 }
 
 /// Replace the allowance with `amount`, spendable through `until`.
 fn grant_until(env: &TestEnvironmentHandle, amount: i128, until: i64) {
     call(env, &OWNER, move || {
-        expiry().reset_allowance(&SPENDER, until.into());
+        expiry().reset_allowance(&SPENDER, BlockHeight::from_blocks(until));
         client().adjust_allowance(&SPENDER, amount);
     })
     .assert_success();
@@ -607,7 +607,8 @@ fn reset_zeroes_the_allowance_and_emits_the_removed_amount() {
     let env = setup();
     let height = current_height(&env);
     let result = call(&env, &OWNER, move || {
-        expiry().reset_allowance(&SPENDER, (height + 10).into());
+        expiry()
+            .reset_allowance(&SPENDER, BlockHeight::from_blocks(height + 10));
         assert_eq!(client().allowance(&OWNER, &SPENDER), 0);
     });
     result.assert_success();
@@ -620,7 +621,7 @@ fn reset_zeroes_the_allowance_and_emits_the_removed_amount() {
         assert_eq!(event.owner, &OWNER);
         assert_eq!(event.spender, &SPENDER);
         assert_eq!(event.removed, 50);
-        assert_eq!(*event.until, height + 10);
+        assert_eq!(event.until.as_blocks(), height + 10);
     });
     env.advance_block();
     assert_spend_rejected(&env);
@@ -633,7 +634,10 @@ fn reset_conflicts_with_spending_in_both_orders() {
         let height = current_height(&env);
         let reset = || {
             call(&env, &OWNER, move || {
-                expiry().reset_allowance(&SPENDER, (height + 10).into());
+                expiry().reset_allowance(
+                    &SPENDER,
+                    BlockHeight::from_blocks(height + 10),
+                );
                 client().adjust_allowance(&SPENDER, 5);
             })
         };

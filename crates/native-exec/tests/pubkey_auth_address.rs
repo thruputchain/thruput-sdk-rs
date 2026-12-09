@@ -50,7 +50,7 @@ fn make_signed_tx(
             calldata: BytesM(vec![]),
         },
         uniquifier: Uniquifier {
-            block_expiry_height: BlockHeight::new(0),
+            block_expiry_height: BlockHeight::ZERO,
             nonce: 0,
         },
         contracts_to_deploy: VecM(vec![]),

@@ -191,7 +191,7 @@ where
         signatures: Vec::new().try_into().unwrap(),
         tx: Transaction {
             uniquifier: Uniquifier {
-                block_expiry_height: 0.into(),
+                block_expiry_height: BlockHeight::ZERO,
                 nonce: 0,
             },
             auth_claim: default_auth_claim,

@@ -9,7 +9,7 @@ use thruput_sdk::*;
 #[xdrs(crate = "thruput_sdk::__xdrs")]
 struct WithdrawalConfiguration {
     per_period_limit: i128,
-    period_frequency: BlockHeight,
+    period_frequency: i64,
     last_reset_height: BlockHeight,
 }
 
@@ -47,7 +47,7 @@ impl VelocityLimitedWithdrawal {
         &mut self,
         receiver: ContractAddress,
         limit: i128,
-        period_frequency: BlockHeight,
+        period_frequency: i64,
     ) {
         assert!(
             get_caller() == self.config.get().owner,
@@ -72,8 +72,7 @@ impl VelocityLimitedWithdrawal {
         let mut config = limit.configuration.get();
         // if the limit's period has elapsed, reset it
         let current_height = get_block_height();
-        if current_height - config.last_reset_height
-            > *config.period_frequency
+        if current_height - config.last_reset_height > config.period_frequency
         {
             config.last_reset_height = current_height;
             limit

@@ -44,9 +44,13 @@
 //! # fn main() {}
 //! ```
 //!
-//! Build a span with [`TimeSpan::from_secs`], `from_mins`, `from_hours` or
-//! `from_days`, which are `const`, and read one with [`TimeSpan::as_secs`].
-//! Both types are `Copy`.
+//! Build a span with [`TimeSpan::from_secs`] or one of its siblings, from
+//! `from_nanos` to `from_days`, which are `const`, and read one with
+//! [`TimeSpan::as_secs`], `as_millis`, `as_micros` or `as_nanos`. Both types
+//! are `Copy`.
+//!
+//! [`TimePoint::MAX`] is the latest timepoint: the value for a deadline that
+//! never comes.
 //!
 //! For a clock that runs in equal periods from an origin (an epoch, a
 //! vesting step, a rate-limit window), [`period_at`] gives the period a
@@ -85,6 +89,13 @@
 //! [`core::time::Duration`] has no XDR form, so it cannot be stored or
 //! passed to a contract. Convert at the edge of host code with
 //! [`TimeSpan::from_duration`] and `Duration::from`.
+//!
+//! Host code that holds a timepoint as a number, such as a test that pins
+//! the block's time, converts with `TimePoint::from_unix_nanos` and
+//! `TimePoint::as_unix_nanos`. Neither exists in a contract's `riscv32`
+//! build: a contract takes a timepoint as a [`TimePoint`], from the block,
+//! an argument or storage. Contract code that calls one passes its native
+//! tests and then fails `thruput build`.
 
 use crate::types::{TimePoint, TimeSpan};
 
@@ -112,14 +123,7 @@ pub fn period_at(
     period: TimeSpan,
     at: TimePoint,
 ) -> Option<Period> {
-    // The quotient and remainder of two spans, on their shared unit.
-    let since = *at.checked_duration_since(origin)?;
-    let period = *period;
-    if period == 0 {
-        return None;
-    }
-    Some(Period {
-        index: since / period,
-        elapsed: TimeSpan::new(since % period),
-    })
+    let since = at.checked_duration_since(origin)?;
+    let (index, elapsed) = since.checked_div_rem(period)?;
+    Some(Period { index, elapsed })
 }

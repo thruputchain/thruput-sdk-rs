@@ -355,11 +355,11 @@ impl<'a> fmt::Display for AllowanceResetEvent<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "ALLOWANCE_RESET({}, {}, removed:{:?}, until:{:?})",
+            "ALLOWANCE_RESET({}, {}, removed:{:?}, until:{})",
             base58_encode(self.owner),
             base58_encode(self.spender),
             self.removed,
-            *self.until
+            self.until
         )
     }
 }

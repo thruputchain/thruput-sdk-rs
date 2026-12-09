@@ -207,7 +207,7 @@ fn pubkey_claim_key_on_source_address_claim() {
         let auth_data = AddressAuthData {
             public_keys,
             required_weight: 1,
-            last_written_height: BlockHeight::new(0),
+            last_written_height: BlockHeight::ZERO,
         };
 
         let mut s = c.signed.clone();

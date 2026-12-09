@@ -62,6 +62,7 @@ pub static GROUPS: &[Group] = &[
             "fixtures-negative:typedef-conflict",
             "fixtures-negative:event-signature-conflict",
             "fixtures-negative:iface-declarer-conflict",
+            "fixtures-negative:host-time-conversion",
             "fixtures-negative:missing-entrypoints",
             "fixtures:rv32",
             "fixtures:specs",
@@ -187,6 +188,12 @@ pub static TASKS: &[Task] = &[
         "fixtures-negative:iface-declarer-conflict",
         "Two declarers for one interface key fail the rv32 build",
         iface_declarer_conflict,
+    )
+    .needs(&["cli"]),
+    Task::new(
+        "fixtures-negative:host-time-conversion",
+        "A contract that calls a host-only time conversion fails the rv32 build",
+        host_time_conversion,
     )
     .needs(&["cli"]),
     Task::new(
@@ -541,6 +548,18 @@ fn iface_declarer_conflict(ctx: &mut Ctx) -> Result {
         ctx,
         "iface_declarer_collision",
         r"interface declared by more than one item: Token@.* is declared by both .*::ledger::Token .* and .*::vault::Token",
+    )
+}
+
+/// host_time_conversion builds a timepoint from a bare number with
+/// `TimePoint::from_unix_nanos`, which thruput-xdr compiles out of `riscv32`
+/// builds. The contract passes its native tests' host build, so the rv32
+/// build is where the mistake must surface.
+fn host_time_conversion(ctx: &mut Ctx) -> Result {
+    negative_rv32_build(
+        ctx,
+        "host_time_conversion",
+        r"named `from_unix_nanos` found for struct `.*TimePoint`",
     )
 }
 

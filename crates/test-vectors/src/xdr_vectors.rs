@@ -329,7 +329,9 @@ fn protocol_struct_vectors() -> Vec<Value> {
             calldata: Default::default(),
         },
         uniquifier: Uniquifier {
-            block_expiry_height: 100.into(),
+            block_expiry_height: thruput_xdr::types::BlockHeight::from_blocks(
+                100,
+            ),
             nonce: 42,
         },
         contracts_to_deploy: Default::default(),
