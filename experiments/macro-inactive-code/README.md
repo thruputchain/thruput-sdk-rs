@@ -66,6 +66,7 @@ Line and column numbers in the output start at 0.
 | rust-analyzer | Control | AuthorSpans | CallSiteSpans | AllowInactive |
 | --- | --- | --- | --- | --- |
 | 1.98.0-nightly (f46ec52 2026-06-30), CLI | flagged | not flagged | not flagged | not flagged |
+| 1.100.0-nightly (f7575a9 2026-09-24), CLI | flagged | flagged | not flagged | not flagged |
 
 ## Build
 
