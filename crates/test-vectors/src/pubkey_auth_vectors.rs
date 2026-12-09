@@ -371,7 +371,7 @@ pub fn generate() -> Value {
                     "entrypoint_hex": hex(tx.invocation.entrypoint.as_ref()),
                     "gas_limit": tx.invocation.gas_limit.to_string(),
                     "calldata_hex": hex(&tx.invocation.calldata.0),
-                    "block_expiry_height": tx.uniquifier.block_expiry_height.to_string(),
+                    "block_expiry_height": tx.uniquifier.block_expiry_height.as_blocks().to_string(),
                     "uniquifier_nonce": tx.uniquifier.nonce.to_string(),
                 },
                 "transaction_xdr_hex": hex(&xdrs::txs::encode(tx).unwrap()),
