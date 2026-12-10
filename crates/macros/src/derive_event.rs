@@ -171,12 +171,14 @@ fn emit_event_spec(
             unsafe(link_section = "thruputspecanchortextv0")
         )]
         pub fn #anchor_fn_ident() -> usize {
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(target_arch = "riscv32")]
             {
                 let mut acc = 0usize;
                 #(#anchor_stmts)*
                 acc
             }
+            #[allow(rust_analyzer::inactive_code)]
             #[cfg(not(target_arch = "riscv32"))]
             {
                 0usize
@@ -224,6 +226,7 @@ fn emit_exported_event_fragment(
         #[doc(hidden)]
         const #raw_len_ident: usize = #fragment_ident.const_txs_size();
 
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
         #[unsafe(link_section = "thruputspecrawv6")]
@@ -239,6 +242,7 @@ fn emit_exported_event_fragment(
 
         // Retains the raw typedef fragments of the event's field types, so
         // `Named` references in the exported def resolve during spec assembly.
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(target_arch = "riscv32")]
         const _: () = {
             // Link-time retention metadata only. The RV32 linker follows the
