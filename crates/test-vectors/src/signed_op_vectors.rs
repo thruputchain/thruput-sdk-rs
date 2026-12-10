@@ -95,7 +95,9 @@ fn vector<T: WriteXDR + ContractTypeSpec>(
     body: &T,
 ) -> Value {
     let uniquifier = Uniquifier {
-        block_expiry_height: BlockHeight::new(header.block_expiry_height),
+        block_expiry_height: BlockHeight::from_blocks(
+            header.block_expiry_height,
+        ),
         nonce: header.nonce,
     };
     let op = SignedOp {
@@ -213,7 +215,7 @@ mod tests {
         let body = v["body_cxs_hex"].as_str().unwrap();
         assert!(signed.ends_with(&format!("{uniq}{body}")));
         let expiry =
-            hex(&xdrs::cxs::encode(&BlockHeight::new(1_000)).unwrap());
+            hex(&xdrs::cxs::encode(&BlockHeight::from_blocks(1_000)).unwrap());
         assert!(uniq.starts_with(&expiry));
     }
 

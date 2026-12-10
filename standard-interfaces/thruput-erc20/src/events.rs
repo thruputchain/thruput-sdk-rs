@@ -359,7 +359,7 @@ impl<'a> fmt::Display for AllowanceResetEvent<'a> {
             base58_encode(self.owner),
             base58_encode(self.spender),
             self.removed,
-            *self.until
+            self.until.as_blocks()
         )
     }
 }

@@ -44,9 +44,13 @@
 //! # fn main() {}
 //! ```
 //!
-//! Build a span with [`TimeSpan::from_secs`], `from_mins`, `from_hours` or
-//! `from_days`, which are `const`, and read one with [`TimeSpan::as_secs`].
-//! Both types are `Copy`.
+//! Build a span with [`TimeSpan::from_secs`] or one of its siblings, from
+//! `from_nanos` to `from_days`, which are `const`, and read one with
+//! [`TimeSpan::as_secs`], `as_millis`, `as_micros` or `as_nanos`. Both types
+//! are `Copy`.
+//!
+//! [`TimePoint::MAX`] is the latest timepoint: the value for a deadline that
+//! never comes.
 //!
 //! For a clock that runs in equal periods from an origin (an epoch, a
 //! vesting step, a rate-limit window), [`period_at`] gives the period a
@@ -80,11 +84,43 @@
 //! spec shows them as `u64`. Changing a field that holds nanoseconds as a
 //! `u64` to either type changes neither a storage layout nor an ABI.
 //!
+//! Neither type converts to or from a bare integer, though, and nor does
+//! [`BlockHeight`](crate::BlockHeight), so a number never becomes a time
+//! without its unit being named. A contract cannot wrap one:
+//!
+//! ```compile_fail,E0624
+//! let span = thruput_sdk::TimeSpan::new(86_400);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let deadline: thruput_sdk::TimePoint = 1_700_000_000u64.into();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let height: thruput_sdk::BlockHeight = 1_000i64.into();
+//! ```
+//!
+//! or unwrap one:
+//!
+//! ```compile_fail,E0624
+//! let nanos = thruput_sdk::TimeSpan::from_secs(1).into_inner();
+//! ```
+//!
+//! ```compile_fail,E0614
+//! let nanos = *thruput_sdk::TimePoint::UNIX_EPOCH;
+//! ```
+//!
 //! # Host time
 //!
 //! [`core::time::Duration`] has no XDR form, so it cannot be stored or
 //! passed to a contract. Convert at the edge of host code with
 //! [`TimeSpan::from_duration`] and `Duration::from`.
+//!
+//! Code that holds a timepoint as a number, such as a test that pins the
+//! block's time, converts with `TimePoint::from_unix_nanos` and
+//! `TimePoint::as_unix_nanos`, which name the unit. A contract rarely needs
+//! them: it takes a timepoint as a [`TimePoint`], from the block, an
+//! argument or storage.
 
 use crate::types::{TimePoint, TimeSpan};
 
@@ -112,14 +148,7 @@ pub fn period_at(
     period: TimeSpan,
     at: TimePoint,
 ) -> Option<Period> {
-    // The quotient and remainder of two spans, on their shared unit.
-    let since = *at.checked_duration_since(origin)?;
-    let period = *period;
-    if period == 0 {
-        return None;
-    }
-    Some(Period {
-        index: since / period,
-        elapsed: TimeSpan::new(since % period),
-    })
+    let since = at.checked_duration_since(origin)?;
+    let (index, elapsed) = since.checked_div_rem(period)?;
+    Some(Period { index, elapsed })
 }

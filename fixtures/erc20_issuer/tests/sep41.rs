@@ -57,11 +57,15 @@ fn setup() -> TestEnvironmentHandle {
 fn current_ledger(env: &TestEnvironmentHandle) -> i64 {
     let result = env.transact(|tx| tx.call(&BOB).run(get_block_height));
     result.assert_success();
-    *result.assert_return_as::<BlockHeight>()
+    result.assert_return_as::<BlockHeight>().as_blocks()
 }
 fn approve(env: &TestEnvironmentHandle, amount: i128, live_until: i64) {
     call(env, &ALICE, move || {
-        view().approve(&SPENDER, amount, Some(live_until.into()))
+        view().approve(
+            &SPENDER,
+            amount,
+            Some(BlockHeight::from_blocks(live_until)),
+        )
     })
     .assert_success();
     env.advance_block();
@@ -79,7 +83,11 @@ fn operations_map_onto_the_native_interfaces() {
     let ledger = current_ledger(&env);
     call(&env, &ALICE, move || {
         view().transfer(&BOB, 10);
-        view().approve(&SPENDER, 30, Some((ledger + 10).into()));
+        view().approve(
+            &SPENDER,
+            30,
+            Some(BlockHeight::from_blocks(ledger + 10)),
+        );
         view().burn(10);
     })
     .assert_success();
@@ -125,7 +133,7 @@ fn approval_after_expiry_discards_the_stored_remainder() {
 
     let until = current_ledger(&env) + 10;
     let result = call(&env, &ALICE, move || {
-        view().approve(&SPENDER, 9, Some(until.into()));
+        view().approve(&SPENDER, 9, Some(BlockHeight::from_blocks(until)));
     });
     result.assert_success();
     result.assert_event_count(2);
@@ -133,7 +141,7 @@ fn approval_after_expiry_discards_the_stored_remainder() {
         let event =
             AllowanceResetEvent::try_from(EmittedEvent::from(raw.raw()))
                 .unwrap();
-        assert_eq!((event.removed, *event.until), (15, until));
+        assert_eq!((event.removed, event.until.as_blocks()), (15, until));
     });
     result.assert_raw_event(1, |raw| {
         let event =
@@ -165,7 +173,7 @@ fn zero_approval_deletes_an_expired_grants_stored_remainder() {
 
     for removed in [20, 0] {
         let result = call(&env, &ALICE, || {
-            view().approve(&SPENDER, 0, Some(0.into()));
+            view().approve(&SPENDER, 0, Some(BlockHeight::ZERO));
         });
         result.assert_success();
         result.assert_event_count(1);
@@ -207,7 +215,7 @@ fn approve_rejects_negative_amounts_and_expired_approvals() {
     let ledger = current_ledger(&env);
     assert!(ledger > 0);
     let negative = call(&env, &ALICE, move || {
-        view().approve(&SPENDER, -1, Some(ledger.into()))
+        view().approve(&SPENDER, -1, Some(BlockHeight::from_blocks(ledger)))
     });
     assert_eq!(
         negative.assert_abort_as::<ERC20Error>(),
@@ -215,7 +223,7 @@ fn approve_rejects_negative_amounts_and_expired_approvals() {
     );
     negative.assert_no_events();
     let expired = call(&env, &ALICE, move || {
-        view().approve(&SPENDER, 1, Some((ledger - 1).into()))
+        view().approve(&SPENDER, 1, Some(BlockHeight::from_blocks(ledger - 1)))
     });
     assert_eq!(
         expired.assert_abort_as::<SEP41Error>(),
@@ -232,7 +240,11 @@ fn approve_conflicts_with_a_same_block_spend_in_both_orders() {
         approve(&env, 50, ledger + 10);
         let replace = || {
             call(&env, &ALICE, move || {
-                view().approve(&SPENDER, 5, Some((ledger + 10).into()))
+                view().approve(
+                    &SPENDER,
+                    5,
+                    Some(BlockHeight::from_blocks(ledger + 10)),
+                )
             })
         };
         let spend =
@@ -369,7 +381,11 @@ fn approve_emits_a_zeroing_event_then_the_amount() {
     let env = setup();
     let ledger = current_ledger(&env);
     let result = call(&env, &ALICE, move || {
-        view().approve(&SPENDER, 30, Some((ledger + 10).into()));
+        view().approve(
+            &SPENDER,
+            30,
+            Some(BlockHeight::from_blocks(ledger + 10)),
+        );
         view().approve(&SPENDER, 20, None);
     });
     result.assert_success();
@@ -378,7 +394,7 @@ fn approve_emits_a_zeroing_event_then_the_amount() {
         let event =
             AllowanceResetEvent::try_from(EmittedEvent::from(raw.raw()))
                 .unwrap();
-        assert_eq!((event.removed, *event.until), (0, ledger + 10));
+        assert_eq!((event.removed, event.until.as_blocks()), (0, ledger + 10));
     });
     result.assert_raw_event(2, |raw| {
         let event =

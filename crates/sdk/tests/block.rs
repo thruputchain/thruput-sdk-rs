@@ -22,7 +22,7 @@ contract_test!(block_timepoint_is_fixed_for_the_block {
     let first = thruput_sdk::block::get_block_timepoint();
     let second = thruput_sdk::block::get_block_timepoint();
     assert_eq!(first, second);
-    assert_ne!(first.into_inner(), 0);
+    assert_ne!(first, thruput_sdk::TimePoint::UNIX_EPOCH);
 });
 
 contract_test!(block_height_and_timepoint_are_independent {
@@ -82,10 +82,7 @@ fn block_timepoint_defaults_to_a_real_clock_reading() {
     for observed in [&first, &second] {
         assert!(
             window.contains(observed),
-            "timepoint {} outside [{}, {}]",
-            **observed,
-            *before,
-            *after
+            "timepoint {observed:?} outside [{before:?}, {after:?}]"
         );
     }
 
@@ -96,9 +93,7 @@ fn block_timepoint_defaults_to_a_real_clock_reading() {
     // advance_block_at_pins_the_timepoint.
     assert!(
         second >= first,
-        "timepoint went backwards: {} < {}",
-        *second,
-        *first
+        "timepoint went backwards: {second:?} < {first:?}"
     );
 }
 
@@ -131,7 +126,7 @@ fn advance_block_at_refuses_to_go_backwards() {
         thruput_sdk::ContractAddress::named("block_timepoint_backwards");
 
     let now = read_block_timepoint(&env, &address);
-    env.advance_block_at(now - TimeSpan::new(1));
+    env.advance_block_at(now - TimeSpan::from_nanos(1));
 }
 
 #[test]
@@ -147,12 +142,10 @@ fn later_blocks_continue_from_a_pinned_timepoint() {
 
     env.advance_block();
     let next = read_block_timepoint(&env, &address);
-    assert!(next >= pinned, "{} < {}", *next, *pinned);
+    assert!(next >= pinned, "{next:?} < {pinned:?}");
     assert!(
         next < pinned + TimeSpan::from_hours(1),
-        "{} jumped past {}",
-        *next,
-        *pinned
+        "{next:?} jumped past {pinned:?}"
     );
 
     env.advance_block();
@@ -208,10 +201,7 @@ fn without_a_pin_the_first_stepped_block_takes_the_wall_clock() {
     let after = wall_clock();
     assert!(
         (before..=after).contains(&first),
-        "timepoint {} outside [{}, {}]",
-        *first,
-        *before,
-        *after
+        "timepoint {first:?} outside [{before:?}, {after:?}]"
     );
 
     std::thread::sleep(std::time::Duration::from_millis(2));
@@ -233,11 +223,9 @@ fn clearing_the_step_continues_from_the_last_block() {
 
     env.advance_block();
     let next = read_block_timepoint(&env, &address);
-    assert!(next >= pinned, "{} < {}", *next, *pinned);
+    assert!(next >= pinned, "{next:?} < {pinned:?}");
     assert!(
         next < pinned + TimeSpan::from_hours(1),
-        "{} jumped back toward today or past {}",
-        *next,
-        *pinned
+        "{next:?} jumped back toward today or past {pinned:?}"
     );
 }
