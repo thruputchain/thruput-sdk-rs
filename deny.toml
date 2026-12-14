@@ -32,8 +32,6 @@ allow = [
     "MIT",
     # bindgen
     "BSD-3-Clause",
-    # ryu (dual-licensed Apache-2.0 OR BSL-1.0)
-    "BSL-1.0",
     # libloading
     "ISC",
     # unicode-ident is (MIT OR Apache-2.0) AND Unicode-3.0
