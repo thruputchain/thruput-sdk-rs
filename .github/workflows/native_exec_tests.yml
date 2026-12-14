@@ -20,7 +20,15 @@ permissions:
   contents: read
 
 jobs:
+  dependency-policy:
+    permissions:
+      contents: read
+    uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
+    with:
+      runs-on: namespace-profile-hogd-linux-2604
+
   test-linux-arm64:
+    needs: dependency-policy
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-arm64
     steps:
@@ -31,17 +39,12 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@c5f8dab7560444c4bf8dbc64f1b203431873c547 # v1.6.1
         with:
           cache: rust
-          path: ~/.cargo/cooldown-check
-
-      # Before anything builds dependency code.
-      - uses: ./.github/actions/cooldown-check
-        with:
-          directories: .
 
       - name: Build and test thruput-native-exec
         run: cargo test -p thruput-native-exec -- --show-output
 
   test-macos-arm64:
+    needs: dependency-policy
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-arm64-macos
     steps:
@@ -52,12 +55,6 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@c5f8dab7560444c4bf8dbc64f1b203431873c547 # v1.6.1
         with:
           cache: rust
-          path: ~/.cargo/cooldown-check
-
-      # Before anything builds dependency code.
-      - uses: ./.github/actions/cooldown-check
-        with:
-          directories: .
 
       - name: Build and test thruput-native-exec
         run: cargo test -p thruput-native-exec -- --show-output
@@ -69,6 +66,7 @@ jobs:
   # by making the old resume_unwind-in-the-hook conversion abort). This job
   # breaks first, before users' nightlies move past the change.
   test-latest-nightly:
+    needs: dependency-policy
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-arm64
     steps:
@@ -79,12 +77,6 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@c5f8dab7560444c4bf8dbc64f1b203431873c547 # v1.6.1
         with:
           cache: rust
-          path: ~/.cargo/cooldown-check
-
-      # Before anything builds dependency code.
-      - uses: ./.github/actions/cooldown-check
-        with:
-          directories: .
 
       - name: Install latest nightly
         run: rustup toolchain install nightly --profile minimal

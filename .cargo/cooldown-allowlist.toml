@@ -14,46 +14,30 @@ version = "5.1.0"
 crate = "serde_json"
 version = "1.0.157"
 
-# Remainder are exemptions for first-party (thruput-*) crates.
-
-# from thruputchain/xdrs
-[[allow.package]]
-crate = "thruput-xdrs"
-minutes = 0
-
-[[allow.package]]
-crate = "thruput-xdr-common"
-minutes = 0
-
-[[allow.package]]
-crate = "thruput-xdr-derive"
-minutes = 0
-
-[[allow.package]]
-crate = "thruput-xdr-repr"
-minutes = 0
-
-[[allow.package]]
-crate = "thruput-rpc-api"
-minutes = 0
-
-[[allow.package]]
-crate = "thruput-rpc-driver"
-minutes = 0
-
-# from thruputchain/thruput-protocol-rs
+# BEGIN first-party crates: written by habitrail from this workspace's
+# Cargo.lock. We publish them, so they skip the cooldown.
 [[allow.package]]
 crate = "thruput-spec"
 minutes = 0
-
 [[allow.package]]
 crate = "thruput-syscall"
 minutes = 0
-
 [[allow.package]]
 crate = "thruput-trace"
 minutes = 0
-
 [[allow.package]]
 crate = "thruput-xdr"
 minutes = 0
+[[allow.package]]
+crate = "thruput-xdr-common"
+minutes = 0
+[[allow.package]]
+crate = "thruput-xdr-derive"
+minutes = 0
+[[allow.package]]
+crate = "thruput-xdr-repr"
+minutes = 0
+[[allow.package]]
+crate = "thruput-xdrs"
+minutes = 0
+# END first-party crates

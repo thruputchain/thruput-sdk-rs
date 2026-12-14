@@ -1,0 +1,13 @@
+[workspaces]
+include = [
+    ".",
+    "gnaw",
+    "experiments/ristretto-msm",
+    "fixtures",
+    "fixtures-negative",
+    "fixtures/cross_crate_collision",
+    "fixtures/dup_entrypoint_neg",
+    "fixtures/multi_root_collision",
+    "fixtures/versioned_interface_v2",
+    "integration_test",
+]

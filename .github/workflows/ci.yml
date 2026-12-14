@@ -34,49 +34,33 @@ jobs:
   dependency-policy:
     permissions:
       contents: read
-    # No registry credentials: deny.toml admits crates.io only.
-    uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@6693fac8133585728ad3a4ca14e3441073b6def8
+    uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
     with:
       runs-on: namespace-profile-hogd-linux-2604
-
-  # Checks every lockfile against the cooldown policy before any job builds
-  # dependency code, which could run a fresh release's build script or proc
-  # macro. gnaw's cooldown-check task checks again at the end.
-  cooldown:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: namespace-profile-hogd-linux-2604
-    steps:
-      - name: Checkout
-        uses: namespacelabs/nscloud-checkout-action@def520b6c21233362f09c9ceda4352c51cceca26 # v8
-
-      # The submodule holds the integration workspace's members.
-      - name: Initialize submodules
-        run: git submodule update --init --recursive
-
-      - name: Configure Namespace Cache
-        uses: namespacelabs/nscloud-cache-action@c5f8dab7560444c4bf8dbc64f1b203431873c547 # v1.6.1
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/cooldown-check
-
-      - uses: ./.github/actions/cooldown-check
+      manifest-paths: >-
+        experiments/ristretto-msm/Cargo.toml
+        fixtures/Cargo.toml
+        fixtures-negative/Cargo.toml
+        fixtures/cross_crate_collision/Cargo.toml
+        fixtures/dup_entrypoint_neg/Cargo.toml
+        fixtures/multi_root_collision/Cargo.toml
+        fixtures/versioned_interface_v2/Cargo.toml
+        gnaw/Cargo.toml
+        integration_test/Cargo.toml
+      submodules: integration_test/contracts
+      # Keep in step with rust-toolchain.toml
+      toolchain: nightly-2026-07-01
 
   workflow-lint:
     permissions:
       contents: read
-    uses: thruputchain/actions/.github/workflows/workflow-lint.yml@f1b1a2cb8c69bab5f24f5f9976d50b6a9ab548fc
+    uses: thruputchain/actions/.github/workflows/workflow-lint.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
     with:
-      lint-app-id: ${{ vars.PROTOCOL_SYNCHRONIZER_APP_ID }}
       runs-on: ubuntu-24.04
-    secrets:
-      lint-app-private-key: ${{ secrets.PROTOCOL_SYNCHRONIZER_SECRET_KEY }}
 
-  # Formatting, annotations, inline assembly, version pins, dependency
-  # cooldown, and SDK clippy
+  # Formatting, annotations, inline assembly, version pins, and SDK clippy
   quick:
-    needs: [dependency-policy, cooldown] # check deps before building anything
+    needs: [dependency-policy] # check deps before building anything
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-2604
     steps:
@@ -84,15 +68,13 @@ jobs:
         uses: namespacelabs/nscloud-checkout-action@def520b6c21233362f09c9ceda4352c51cceca26 # v8
 
       - uses: ./.github/actions/gnaw-setup
-        with:
-          cooldown-check: "true"
 
       - name: Run quick checks
         run: gnaw run quick --strict --keep-going
 
   # SDK tests, guest builds of the SDK and macro fixtures, and documentation.
   sdk:
-    needs: [dependency-policy, cooldown]
+    needs: [dependency-policy]
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-2604
     steps:
@@ -107,7 +89,7 @@ jobs:
   # rv32 fixture builds and their artifact and spec checks, fixture tests,
   # negative fixtures, and fixture clippy.
   fixtures:
-    needs: [dependency-policy, cooldown]
+    needs: [dependency-policy]
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-2604
     steps:
@@ -147,7 +129,7 @@ jobs:
 
   # The integration contracts: the only job that needs the submodule.
   integration:
-    needs: [dependency-policy, cooldown]
+    needs: [dependency-policy]
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-2604
     steps:
@@ -170,7 +152,6 @@ jobs:
       - uses: ./.github/actions/gnaw-setup
         with:
           thruput-cli: "true"
-          cooldown-check: "true"
 
       - name: Run integration checks
         run: gnaw run integration --strict --keep-going

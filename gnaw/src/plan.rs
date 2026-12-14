@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn last_task_follows_everything() {
-        let targets = vec!["quick".to_string()];
+        let targets = vec!["quick".to_string(), "cooldown-check".to_string()];
         let plan = resolve(&Selection {
             targets: &targets,
             skip: &[],

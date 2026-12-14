@@ -28,7 +28,15 @@ permissions:
   contents: read
 
 jobs:
+  dependency-policy:
+    permissions:
+      contents: read
+    uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
+    with:
+      runs-on: namespace-profile-hogd-linux-2604
+
   miri:
+    needs: dependency-policy
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: namespace-profile-hogd-linux-2604
 
@@ -44,12 +52,6 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ~/.cargo/cooldown-check
-
-      # Before anything builds dependency code.
-      - uses: ./.github/actions/cooldown-check
-        with:
-          directories: .
 
       # Resolves against rust-toolchain.toml, so Miri matches the pinned
       # nightly the rest of the workspace builds with.

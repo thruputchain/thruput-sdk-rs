@@ -1,29 +1,34 @@
-# Catch advisories filed since we last pushed.
+# Catch advisories filed against dependencies since we last pushed.
+# Written by habitrail (`habitrail rust policy --fix`).
 name: Rust dependency audit
 
 on:
   schedule:
-    - cron: '30 8 * * *' # Daily at 08:30 UTC
+    - cron: '0 8 * * *' # daily at 08:00 UTC
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
-  scan:
-    name: Check dependency policy
-    permissions:
-      contents: read
-    uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@6693fac8133585728ad3a4ca14e3441073b6def8
-    with:
-      runs-on: namespace-profile-hogd-linux-2604
-      checks: advisories
-
-  notify:
-    name: Report dependency problem
-    needs: scan
-    if: failure()
+  audit:
+    name: Dependency audit
     permissions:
       contents: read
       issues: write
-    uses: thruputchain/actions/.github/workflows/rust-advisory-issue.yml@6693fac8133585728ad3a4ca14e3441073b6def8
+    uses: thruputchain/actions/.github/workflows/rust-audit.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
+    with:
+      runs-on: namespace-profile-hogd-linux-2604
+      manifest-paths: >-
+        experiments/ristretto-msm/Cargo.toml
+        fixtures/Cargo.toml
+        fixtures-negative/Cargo.toml
+        fixtures/cross_crate_collision/Cargo.toml
+        fixtures/dup_entrypoint_neg/Cargo.toml
+        fixtures/multi_root_collision/Cargo.toml
+        fixtures/versioned_interface_v2/Cargo.toml
+        gnaw/Cargo.toml
+        integration_test/Cargo.toml
+      submodules: integration_test/contracts
+      # Keep in step with rust-toolchain.toml
+      toolchain: nightly-2026-07-01

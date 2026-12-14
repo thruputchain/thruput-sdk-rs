@@ -99,7 +99,7 @@ jobs:
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
 
       - name: Yank
-        uses: thruputchain/actions/cargo-yank@3e0d08d054591a349331ab57fe72197d6ccc0cf3
+        uses: thruputchain/actions/cargo-yank@334358a82e2460e601b6e2734b7f42dc55dbe482
         with:
           version: ${{ inputs.version }}
           undo: ${{ inputs.undo }}
