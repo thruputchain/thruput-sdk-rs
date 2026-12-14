@@ -114,8 +114,8 @@ bigint-bench-if = { path = "crates/bigint-bench-if" }
 # Keep these exact so fresh consumers cannot mix incompatible XDR traits.
 # Deps from protocol-rs repo, published on crates.io:
 thruput-spec = { version = "=0.74.0", default-features = false }
-thruput-trace = { version = "=0.74.0" }
-thruput-xdr = { version = "=0.74.0", features = ["xdrs"] }
+thruput-trace = { version = "=0.75.0" }
+thruput-xdr = { version = "=0.75.0", features = ["xdrs"] }
 thruput-syscall = { version = "=0.74.0" }
 
 # Deps from xdrs repo, published on crates.io as thruput-*.  Caret rather than
