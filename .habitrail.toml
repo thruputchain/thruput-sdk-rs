@@ -1,6 +1,7 @@
 [workspaces]
-include = [".", "gnaw"]
-ignore = [
+include = [
+    ".",
+    "gnaw",
     "experiments/ristretto-msm",
     "fixtures",
     "fixtures-negative",

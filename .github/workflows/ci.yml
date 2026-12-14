@@ -39,8 +39,15 @@ jobs:
     with:
       runs-on: namespace-profile-hogd-linux-2604
       manifest-paths: >-
+        experiments/ristretto-msm/Cargo.toml
+        fixtures/Cargo.toml
+        fixtures-negative/Cargo.toml
+        fixtures/cross_crate_collision/Cargo.toml
+        fixtures/dup_entrypoint_neg/Cargo.toml
+        fixtures/multi_root_collision/Cargo.toml
+        fixtures/versioned_interface_v2/Cargo.toml
         gnaw/Cargo.toml
-
+        integration_test/Cargo.toml
   workflow-lint:
     permissions:
       contents: read

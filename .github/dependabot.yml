@@ -11,6 +11,7 @@ updates:
       - /fixtures/multi_root_collision
       - /fixtures/versioned_interface_v2
       - /gnaw
+      - /integration_test
     schedule:
       interval: weekly
     # Keep in sync with /cooldown.toml.
@@ -23,7 +24,11 @@ updates:
       rust-dependencies:
         patterns: ["*"]
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/cooldown-check
+      - /.github/actions/gnaw-setup
+      - /.github/actions/setup
     schedule:
       interval: weekly
     cooldown:

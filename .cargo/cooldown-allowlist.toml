@@ -14,8 +14,6 @@ version = "5.1.0"
 crate = "serde_json"
 version = "1.0.157"
 
-# Remainder are exemptions for first-party (thruput-*) crates.
-
 # BEGIN first-party crates: written by habitrail from this workspace's
 # Cargo.lock. We publish them, so they skip the cooldown.
 [[allow.package]]
