@@ -15,6 +15,13 @@ all-features = true
 
 [advisories]
 ignore = []
+# Informational advisories (unsound, unmaintained) default to workspace-direct
+# dependencies only.
+unsound = "all"
+unmaintained = "all"
+# Inert while we fetch every run; matters only if the DB is cached or
+# --offline is used. Default bound is 90 days; measured from the last fetch.
+maximum-db-staleness = "P7D"
 
 [licenses]
 # Internal crates (publish = false) carry no license field: the workspace's

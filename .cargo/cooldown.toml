@@ -1,4 +1,5 @@
-# Config for `cargo cooldown-check`.
-# Keep in sync with ../cooldown.toml and cooldown-allowlist.toml.
+# Config for cargo-cooldown-check: the org's minimum publish age.
+# Written by habitrail (`habitrail rust policy --fix`).
+# Exceptions go in cooldown-allowlist.toml.
 
 cooldown_minutes = 11520 # 8 days
