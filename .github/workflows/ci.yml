@@ -48,6 +48,8 @@ jobs:
         gnaw/Cargo.toml
         integration_test/Cargo.toml
       submodules: integration_test/contracts
+      # Keep in step with rust-toolchain.toml
+      toolchain: nightly-2026-07-01
 
   workflow-lint:
     permissions:
