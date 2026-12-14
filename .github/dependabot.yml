@@ -26,7 +26,6 @@ updates:
   - package-ecosystem: github-actions
     directories:
       - /
-      - /.github/actions/cooldown-check
       - /.github/actions/gnaw-setup
       - /.github/actions/setup
     schedule:

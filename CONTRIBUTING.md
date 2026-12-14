@@ -122,7 +122,7 @@ it; prerequisites are added unless you pass `--no-deps`:
 | Command | Scope |
 | --- | --- |
 | `cargo gnaw list` | Tasks, with what each needs; `--groups` for groups |
-| `cargo gnaw run quick` | Formatting, annotations, inline assembly, version pins, dependency cooldown, SDK clippy |
+| `cargo gnaw run quick` | Formatting, annotations, inline assembly, version pins, SDK clippy |
 | `cargo gnaw run fixtures:test` | Fixture tests, after the RV32 builds they need |
 | `cargo gnaw run 'fixtures-negative:*' -k` | Negative fixtures, reporting every failure |
 | `cargo gnaw run sdk --dry-run` | The plan, without running it |
@@ -174,16 +174,16 @@ cargo cooldown update                                       # root workspace
 cargo cooldown update --manifest-path fixtures/Cargo.toml   # another workspace
 ```
 
-It takes the same arguments as `cargo update`. To check the committed
-lockfiles, install
+It takes the same arguments as `cargo update`. CI's `dependency-policy` jobs
+check every workspace's lockfile before anything builds. To run the same
+check locally, install
 [cargo-cooldown-check](https://github.com/NomicFoundation/cargo-cooldown-check)
-at the commit CI uses, then run the `cooldown-check` task. It runs
-`cargo cooldown-check` in every workspace, and CI runs it in the `quick` and
-`integration` jobs:
+at the release CI uses, then run the `cooldown-check` task, which runs
+`cargo cooldown-check` in every workspace:
 
 ```sh
 cargo install --locked --git https://github.com/NomicFoundation/cargo-cooldown-check \
-    --rev d519cf72eed8dde4301f83298ee08366cf3b1cea
+    --tag v0.2.0
 cargo gnaw run cooldown-check
 ```
 

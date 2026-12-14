@@ -34,7 +34,6 @@ jobs:
   dependency-policy:
     permissions:
       contents: read
-    # No registry credentials: deny.toml admits crates.io only.
     uses: thruputchain/actions/.github/workflows/rust-dependency-policy.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
     with:
       runs-on: namespace-profile-hogd-linux-2604
@@ -48,6 +47,8 @@ jobs:
         fixtures/versioned_interface_v2/Cargo.toml
         gnaw/Cargo.toml
         integration_test/Cargo.toml
+      submodules: integration_test/contracts
+
   workflow-lint:
     permissions:
       contents: read
@@ -55,8 +56,7 @@ jobs:
     with:
       runs-on: ubuntu-24.04
 
-  # Formatting, annotations, inline assembly, version pins, dependency
-  # checks, and SDK clippy
+  # Formatting, annotations, inline assembly, version pins, and SDK clippy
   quick:
     needs: [dependency-policy] # check deps before building anything
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -66,8 +66,6 @@ jobs:
         uses: namespacelabs/nscloud-checkout-action@def520b6c21233362f09c9ceda4352c51cceca26 # v8
 
       - uses: ./.github/actions/gnaw-setup
-        with:
-          cooldown-check: "true"
 
       - name: Run quick checks
         run: gnaw run quick --strict --keep-going
@@ -152,7 +150,6 @@ jobs:
       - uses: ./.github/actions/gnaw-setup
         with:
           thruput-cli: "true"
-          cooldown-check: "true"
 
       - name: Run integration checks
         run: gnaw run integration --strict --keep-going

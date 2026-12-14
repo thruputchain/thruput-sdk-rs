@@ -29,3 +29,4 @@ jobs:
         fixtures/versioned_interface_v2/Cargo.toml
         gnaw/Cargo.toml
         integration_test/Cargo.toml
+      submodules: integration_test/contracts

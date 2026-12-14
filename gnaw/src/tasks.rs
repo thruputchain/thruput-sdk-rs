@@ -30,13 +30,12 @@ pub static GROUPS: &[Group] = &[
     Group {
         name: "quick",
         about: "Fast checks: formatting, annotations, inline assembly, \
-                versions, cooldown, SDK lint",
+                versions, SDK lint",
         members: &[
             "fmt",
             "annotations",
             "inline-asm",
             "version-check",
-            "cooldown-check",
             "lint:sdk",
         ],
     },
@@ -74,16 +73,9 @@ pub static GROUPS: &[Group] = &[
     Group {
         name: "integration",
         about: "Integration contracts (needs the submodule)",
-        // version-check and cooldown-check again: with the submodule
-        // checked out, they also cover the integration workspace, which
-        // `quick` cannot see.
-        members: &[
-            "itc:rv32",
-            "itc:test",
-            "lint:itc",
-            "version-check",
-            "cooldown-check",
-        ],
+        // version-check again: with the submodule checked out, it also
+        // covers the integration workspace, which `quick` cannot see.
+        members: &["itc:rv32", "itc:test", "lint:itc", "version-check"],
     },
     Group {
         name: "lint",
