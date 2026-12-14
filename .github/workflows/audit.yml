@@ -17,3 +17,7 @@ jobs:
       contents: read
       issues: write
     uses: thruputchain/actions/.github/workflows/rust-audit.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
+    with:
+      runs-on: namespace-profile-hogd-linux-2604
+      manifest-paths: >-
+        gnaw/Cargo.toml
