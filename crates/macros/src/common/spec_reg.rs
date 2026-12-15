@@ -261,6 +261,7 @@ fn generate_trait_method_fragments_tokens(
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     quote! {
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -329,6 +330,7 @@ fn generate_trait_event_fragments_tokens(
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     quote! {
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(all(target_arch = "riscv32", feature = "entrypoints"))]
         const _: () = {
             const EVENTS: &[::thruput_sdk::__contract_spec::ContractEventDefView<'static>] =
@@ -439,6 +441,7 @@ fn generate_carrier_method_fragments_tokens(
     // `link_section` requires a string literal. Keep this in sync with
     // `thruput_spec_tool::RAW_SECTION_NAME`; the spec-tool tests guard drift.
     quote! {
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(#cfg)]
         const _: () = {
             const METHODS: &[::thruput_sdk::__contract_spec::ContractSpecMethodView<'static>] =
@@ -627,6 +630,7 @@ pub fn emit_raw_fragment_tokens_with_cfg(
     // On RV32 this is an ALLOC data section, retained by `#[used]`, and the
     // CLI's rv32 lowerer excludes it from VM memory before artifact packing.
     quote! {
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(#cfg_guard)]
         const _: () = {
             const FRAGMENT: ::thruput_sdk::__contract_spec::SpecFragmentView<'static> =
@@ -660,6 +664,7 @@ fn emit_root_anchor_tokens(
 
     let count = anchor_roots.len();
     Some(quote! {
+        #[allow(rust_analyzer::inactive_code)]
         #[cfg(#cfg)]
         const _: () = {
             // This table is a link-time GC root only; contract code never
