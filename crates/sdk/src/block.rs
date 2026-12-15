@@ -6,7 +6,7 @@ use thruput_xdr::types::{BlockHeight, NetworkHash, SHA256Hash, TimePoint};
 ///
 /// Throws a syscall exception (aborting the frame) if the host call fails.
 pub fn get_block_height() -> BlockHeight {
-    let mut block: BlockHeight = 0i64.into();
+    let mut block = BlockHeight::ZERO;
     sys::raw_GetBlockHeight(&mut block)
         .or_syscall_throw(SyscallNo::kGetBlockHeight);
     block
@@ -41,7 +41,7 @@ pub fn get_network_hash() -> NetworkHash {
 ///
 /// Throws a syscall exception (aborting the frame) if the host call fails.
 pub fn get_block_timepoint() -> TimePoint {
-    let mut timepoint: TimePoint = 0u64.into();
+    let mut timepoint = TimePoint::UNIX_EPOCH;
     sys::raw_GetBlockTimepoint(&mut timepoint)
         .or_syscall_throw(SyscallNo::kGetBlockTimepoint);
     timepoint

@@ -544,7 +544,8 @@ impl TestEnvironmentInner {
     /// the wall clock again. See
     /// [`TestEnvironmentHandle::set_block_time_step`].
     pub fn set_block_time_step(&mut self, step: Option<TimeSpan>) {
-        self.clock.step = step.map(TimeSpan::into_inner);
+        self.clock.step = step
+            .map(|step| u64::try_from(step.as_nanos()).unwrap_or(u64::MAX));
     }
 
     /// Advances to the next block as [`TestEnvironmentInner::advance_block`]
@@ -554,7 +555,8 @@ impl TestEnvironmentInner {
     /// Blocks only move forward in time: `block_timepoint` must be at or after
     /// the open block's, and the host refuses an earlier one.
     pub fn advance_block_at(&mut self, block_timepoint: TimePoint) {
-        let raw: u64 = block_timepoint.into_inner();
+        // The host takes a timepoint as Unix nanoseconds.
+        let raw: u64 = block_timepoint.as_unix_nanos();
         self.advance_block_inner(&raw);
         self.clock.pin(raw, SystemTime::now());
     }
@@ -797,7 +799,7 @@ impl TestEnvironment {
     }
 
     /// Advance to the next block with its timepoint pinned to
-    /// `block_timepoint` (Unix nanoseconds) rather than read from the clock.
+    /// `block_timepoint` rather than read from the clock.
     /// Later blocks continue from it, as on a local node.
     ///
     /// Blocks only move forward in time, so this panics if `block_timepoint`
@@ -823,8 +825,8 @@ impl TestEnvironment {
     /// continues from it. With nothing pinned yet, the first block after a
     /// step is set takes the wall clock, and later blocks step from it.
     ///
-    /// For a step shorter than a second, convert a `std::time::Duration`
-    /// with `TimeSpan::from_duration`.
+    /// For a step shorter than a second, use `TimeSpan::from_millis` or one
+    /// of its siblings.
     pub fn set_block_time_step(
         self: &TestEnvironmentHandle,
         step: Option<TimeSpan>,

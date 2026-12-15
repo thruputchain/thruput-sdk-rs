@@ -100,7 +100,8 @@ const CLOCK: ContractAddress = ContractAddress::new([0x51; 32]);
 const CALLER: ContractAddress = ContractAddress::new([0x52; 32]);
 
 // 2052: after the wall clock, which the environment's first block takes.
-const START: TimePoint = TimePoint::new(30_000 * 86_400 * 1_000_000_000);
+const START: TimePoint =
+    TimePoint::from_unix_nanos(30_000 * 86_400 * 1_000_000_000);
 const EPOCH: TimeSpan = TimeSpan::from_mins(1);
 
 fn environment() -> TestEnvironmentHandle {
@@ -142,10 +143,12 @@ fn encode_as_u64_nanoseconds() {
         epoch: EPOCH,
         end: Some(START + 10 * EPOCH),
     };
+    let start = START.as_unix_nanos();
+    let epoch = u64::try_from(EPOCH.as_nanos()).unwrap();
     let raw = RawSchedule {
-        origin: *START,
-        epoch: *EPOCH,
-        end: Some(*START + 10 * *EPOCH),
+        origin: start,
+        epoch,
+        end: Some(start + 10 * epoch),
     };
     let bytes = cxs::encode(&schedule).unwrap();
     assert_eq!(bytes, cxs::encode(&raw).unwrap());
@@ -188,7 +191,7 @@ fn are_stored_passed_and_returned() {
 #[test]
 fn a_contract_counts_epochs_from_its_origin() {
     let env = environment();
-    let tick = TimeSpan::new(1);
+    let tick = TimeSpan::from_nanos(1);
     let origin = call(&env, |clock| clock.start(EPOCH));
     assert_eq!(origin, START);
     // Commit the origin, in a block at the same timepoint.
@@ -241,15 +244,18 @@ fn period_at_splits_time_since_an_origin() {
     );
 
     // Before the origin, and with no period to count in.
-    assert_eq!(period_at(START, EPOCH, START - TimeSpan::new(1)), None);
+    assert_eq!(
+        period_at(START, EPOCH, START - TimeSpan::from_nanos(1)),
+        None
+    );
     assert_eq!(period_at(START, TimeSpan::ZERO, START), None);
 
     // The whole range, in the shortest period.
     assert_eq!(
         period_at(
             TimePoint::UNIX_EPOCH,
-            TimeSpan::new(1),
-            TimePoint::new(u64::MAX)
+            TimeSpan::from_nanos(1),
+            TimePoint::MAX
         ),
         Some(Period {
             index: u64::MAX,

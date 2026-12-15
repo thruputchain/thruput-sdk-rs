@@ -64,7 +64,7 @@ mod tests {
                 calldata: BytesM(vec![1, 2, 3]),
             },
             uniquifier: Uniquifier {
-                block_expiry_height: BlockHeight::new(9),
+                block_expiry_height: BlockHeight::from_blocks(9),
                 nonce: 7,
             },
             contracts_to_deploy: VecM(vec![]),

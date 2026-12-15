@@ -150,7 +150,7 @@ mod tests {
             network: NetworkHash::new(SHA256Hash::new([0x5a; 32])),
             verifying_contract: ContractAddress::from([0x03; 32]),
             uniquifier: Uniquifier {
-                block_expiry_height: BlockHeight::new(1_000),
+                block_expiry_height: BlockHeight::from_blocks(1_000),
                 nonce: 1,
             },
             body,
@@ -174,7 +174,7 @@ mod tests {
         expected
             .extend_from_slice(&xdrs::cxs::encode(&Grant::INFO.ty).unwrap());
         expected.extend_from_slice(
-            &xdrs::cxs::encode(&BlockHeight::new(1_000)).unwrap(),
+            &xdrs::cxs::encode(&BlockHeight::from_blocks(1_000)).unwrap(),
         );
         expected.extend_from_slice(&xdrs::cxs::encode(&1u64).unwrap());
         expected.extend_from_slice(&xdrs::cxs::encode(&body).unwrap());
@@ -260,14 +260,14 @@ mod tests {
             },
             SignedOp {
                 uniquifier: Uniquifier {
-                    block_expiry_height: BlockHeight::new(1_000),
+                    block_expiry_height: BlockHeight::from_blocks(1_000),
                     nonce: 2,
                 },
                 ..op(&body)
             },
             SignedOp {
                 uniquifier: Uniquifier {
-                    block_expiry_height: BlockHeight::new(1_001),
+                    block_expiry_height: BlockHeight::from_blocks(1_001),
                     nonce: 1,
                 },
                 ..op(&body)
