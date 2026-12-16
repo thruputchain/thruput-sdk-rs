@@ -215,7 +215,7 @@ impl Token for PausableTokenContract {
 }
 
 #[contract]
-impl thruput_token_if::TokenBalanceCleanup for PausableTokenContract {
+impl TokenBalanceCleanup for PausableTokenContract {
     fn delete_balance(&mut self) {
         let owner = get_caller();
         let mut balance = self.balances.at_mut(&owner);
@@ -303,7 +303,7 @@ impl AccessControl for PausableTokenContract {
 thruput_interface_discovery_if::impl_interface_discovery!();
 
 #[contract]
-impl thruput_token_if::TokenMint for PausableTokenContract {
+impl TokenMint for PausableTokenContract {
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         check_amount(amount);
         self._require_not_paused();

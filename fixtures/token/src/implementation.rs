@@ -239,7 +239,7 @@ impl Token for TokenContract {
 }
 
 #[contract]
-impl thruput_token_if::TokenBalanceCleanup for TokenContract {
+impl TokenBalanceCleanup for TokenContract {
     fn delete_balance(&mut self) {
         let owner = get_caller();
         let mut balance = self.balances.at_mut(&owner);
@@ -285,7 +285,7 @@ impl TokenMetadata for TokenContract {
 
 #[cfg(not(feature = "fixed-supply"))]
 #[contract]
-impl thruput_token_if::TokenMint for TokenContract {
+impl TokenMint for TokenContract {
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         check_amount(amount);
         let caller = get_caller();

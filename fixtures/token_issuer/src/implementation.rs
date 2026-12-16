@@ -242,7 +242,7 @@ impl Token for TokenContract {
 }
 
 #[contract]
-impl thruput_token_if::TokenBalanceCleanup for TokenContract {
+impl TokenBalanceCleanup for TokenContract {
     fn delete_balance(&mut self) {
         self.settings();
         let owner = get_caller();
@@ -394,7 +394,7 @@ impl TokenPermit for TokenContract {
 thruput_interface_discovery_if::impl_interface_discovery!();
 
 #[contract]
-impl thruput_token_if::TokenMint for TokenContract {
+impl TokenMint for TokenContract {
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         ensure(
             get_caller() == self.minter(),

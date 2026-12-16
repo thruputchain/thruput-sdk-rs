@@ -141,7 +141,7 @@ impl Token for RawToken {
 }
 
 #[contract]
-impl thruput_token_if::TokenBalanceCleanup for RawToken {
+impl TokenBalanceCleanup for RawToken {
     fn delete_balance(&mut self) {
         let key = get_balance_key(&get_caller());
         let balance = non_negative_int_try_get(&key)
@@ -153,7 +153,7 @@ impl thruput_token_if::TokenBalanceCleanup for RawToken {
 }
 
 #[contract]
-impl thruput_token_if::TokenMint for RawToken {
+impl TokenMint for RawToken {
     fn mint(&mut self, recipient: &ContractAddress, amount: Amount) {
         ensure_caller_is_owner();
 

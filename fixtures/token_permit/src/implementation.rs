@@ -6,7 +6,8 @@ use thruput_sdk::storage::{Balance, Map, Value};
 use thruput_sdk::*;
 use thruput_token_if::{
     AllowanceChangeEvent, AllowanceDeleteEvent, Amount, Difference, MintEvent,
-    Token, TokenError, TransferEvent, check_amount,
+    Token, TokenBalanceCleanup, TokenError, TokenMint, TransferEvent,
+    check_amount,
 };
 use thruput_token_permit_if::{
     DeleteAllowanceGrant, PermitGrant, TokenPermit, TokenPermitError,
@@ -149,7 +150,7 @@ impl Token for PermitToken {
 }
 
 #[contract]
-impl thruput_token_if::TokenBalanceCleanup for PermitToken {
+impl TokenBalanceCleanup for PermitToken {
     fn delete_balance(&mut self) {
         let owner = get_caller();
         let mut balance = self.balances.at_mut(&owner);
@@ -200,7 +201,7 @@ impl TokenPermit for PermitToken {
 }
 
 #[contract]
-impl thruput_token_if::TokenMint for PermitToken {
+impl TokenMint for PermitToken {
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         check_amount(amount);
         ensure(
