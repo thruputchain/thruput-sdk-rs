@@ -32,7 +32,7 @@ pub trait MetadataInit {
     );
 }
 hash_ident! { static TEST_NONCE: DeployNonce; }
-hash_ident! { static OTHER: ContractAddress; }
+hash_ident! { pub static TEST_RECIPIENT: ContractAddress; }
 
 pub fn token_test_setup(
     target: &ContractHash<TokenClient>,
@@ -93,6 +93,8 @@ pub fn token_test(deployed_addr: &ContractAddress) -> Model {
 ///
 /// The caller must hold at least 25 units. The test recipient must start
 /// with no balance or allowance. The returned log excludes setup events.
+/// In the native harness, run `test_delegated_transfer` after commit to
+/// check spending from the recipient in a separate caller frame.
 pub fn token_funded_test(
     deployed_addr: &ContractAddress,
     balance: Amount,
@@ -108,10 +110,11 @@ pub fn token_funded_test(
 }
 
 fn check_funded_token(client: &TokenClient, m: &mut Model) {
-    let other = &OTHER;
+    let other = &TEST_RECIPIENT;
     let owner = get_current_address();
     let balance = m.balances[&owner];
     assert!(balance >= 25);
+    assert_eq!(client.get_balance(), balance);
     m.check(client);
     client.transfer(other, 25);
     m.transfer(other, 25);
@@ -167,4 +170,5 @@ fn check_funded_token(client: &TokenClient, m: &mut Model) {
     }
 
     m.check(client);
+    assert_eq!(client.get_balance(), balance - 25);
 }

@@ -4,7 +4,8 @@ Thruput Token with optional issuer controls in `thruput-token-controls-if`.
 Deploy and initialize atomically with `IssuerInitClient::initialize`: its caller
 becomes admin, and the supplied address becomes minter. See the
 [Stellar integration notes](stellar-integration.md) for policy and
-bridge boundaries. SEP-41 callers use `SEP41View` over this token.
+bridge boundaries. `SEP41View` still requires the ERC interfaces and cannot
+call this fixture.
 
 Run from `fixtures/`:
 

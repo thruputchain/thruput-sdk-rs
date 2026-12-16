@@ -22,7 +22,7 @@ fn call(
 ) -> TransactResult {
     env.transact(|tx| tx.call(who).run(f))
 }
-fn funded_token() -> (TestEnvironmentHandle, TransactResult) {
+fn uninitialized_token() -> TestEnvironmentHandle {
     let env = TestEnvironment::no_cost();
     let contract = if let Some(path) = std::env::var_os("TOKEN_RV32_ARTIFACT")
     {
@@ -38,6 +38,30 @@ fn funded_token() -> (TestEnvironmentHandle, TransactResult) {
     };
     env.setup_create_contract(&contract);
     env.setup_create_deployment(&TOKEN, &contract);
+    env
+}
+
+#[cfg(feature = "fixed-supply")]
+#[test]
+fn identical_initializations_in_one_block_issue_only_once() {
+    let env = uninitialized_token();
+    let initialize = || {
+        call(&env, &OWNER, || {
+            FixedSupplyInitClient::new(&TOKEN).initialize(&OWNER);
+        })
+    };
+    initialize().assert_success();
+    initialize().assert_commit_failed_nondeterministically();
+    env.advance_block();
+    call(&env, &OWNER, || {
+        assert_eq!(client().total_supply(), 100);
+        assert_eq!(client().get_balance(), 100);
+    })
+    .assert_success();
+}
+
+fn funded_token() -> (TestEnvironmentHandle, TransactResult) {
+    let env = uninitialized_token();
     let issuance = call(&env, &OWNER, || {
         #[cfg(feature = "fixed-supply")]
         FixedSupplyInitClient::new(&TOKEN).initialize(&OWNER);
@@ -91,6 +115,7 @@ fn initial_supply_and_funded_conformance() {
     let expected: Vec<thruput_token_if::StdTokenEvent> =
         result.assert_return_as();
     check_events(&expected, result.events());
+    thruput_token_native_test::test_delegated_transfer(&env, TOKEN);
 }
 
 fn setup() -> TestEnvironmentHandle {

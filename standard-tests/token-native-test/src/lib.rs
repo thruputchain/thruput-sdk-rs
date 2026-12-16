@@ -18,9 +18,7 @@ pub fn test_token_contract(
         tx.call(&ContractAddress::named("token_test")).run(move || {
             let deployed_addr = token_test_setup(&target);
             let model = token_test(&deployed_addr);
-            // The model itself isn't XDR-able; its expected event log is,
-            // and it's all the post-commit check needs.
-            model.events
+            (deployed_addr.into_address(), model.events)
         })
     });
     result.assert_success();
@@ -28,9 +26,63 @@ pub fn test_token_contract(
     print_events(&result);
 
     // Check that the event log matches the model
-    let expected: Vec<thruput_token_if::StdTokenEvent> =
-        result.assert_return_as();
+    let (token, expected): (
+        ContractAddress,
+        Vec<thruput_token_if::StdTokenEvent>,
+    ) = result.assert_return_as();
     check_events(&expected, result.events());
+    test_delegated_transfer(&env, token);
+}
+
+/// Complete the funded suite with a second caller. The first phase sent
+/// 25 units to `TEST_RECIPIENT`, which now authorizes a distinct spender.
+pub fn test_delegated_transfer(
+    env: &TestEnvironmentHandle,
+    token: ContractAddress,
+) {
+    use thruput_token_if::{
+        AllowanceChangeEvent, TokenClient, TokenEvent, TransferEvent,
+    };
+
+    let spender = ContractAddress::named("spender");
+    let receiver = ContractAddress::named("receiver");
+    env.advance_block();
+    let grant = env.transact(|tx| {
+        tx.call(&TEST_RECIPIENT).run(move || {
+            let client = TokenClient::new(&token);
+            assert_eq!(client.get_balance(), 25);
+            client.adjust_allowance(&spender, 13);
+        })
+    });
+    grant.assert_success();
+    let change = TokenEvent::AllowanceChange(AllowanceChangeEvent::new(
+        &TEST_RECIPIENT,
+        &spender,
+        13,
+    ));
+    check_events(&[(&change).into()], grant.events());
+
+    env.advance_block();
+    let spend = env.transact(|tx| {
+        tx.call(&spender).run(move || {
+            let client = TokenClient::new(&token);
+            let before = client.get_balance_of(&receiver);
+            client.transfer_from(&TEST_RECIPIENT, &receiver, 7);
+            assert_eq!(client.get_balance_of(&TEST_RECIPIENT), 18);
+            assert_eq!(
+                client.get_balance_of(&receiver),
+                before.checked_add(7).unwrap()
+            );
+            assert_eq!(client.allowance(&TEST_RECIPIENT, &spender), 6);
+        })
+    });
+    spend.assert_success();
+    let transfer = TokenEvent::Transfer(TransferEvent::new(
+        &TEST_RECIPIENT,
+        &receiver,
+        7,
+    ));
+    check_events(&[(&transfer).into()], spend.events());
 }
 
 // Print out a transaction's event log

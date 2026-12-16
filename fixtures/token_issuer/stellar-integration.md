@@ -4,23 +4,13 @@
 controls. [SEP-0041](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)
 informs the issuer behavior; this is not the Soroban ABI.
 
-## SEP-41 as client code
+## SEP-41 compatibility
 
-No token implements a SEP-41 interface. `SEP41View` in the `thruput-sep41`
-crate provides SEP-41's operations over any token implementing `Token`,
-`TokenBurn` and `TokenMetadata`. It runs in the holder's contract, so SEP-41's
-explicit authorizers are the Thruput caller. `is_supported` asks the token's
-InterfaceDiscovery whether it implements all three, returning `None` for a token without
-InterfaceDiscovery.
-
-`approve` takes `live_until_ledger` as an optional Thruput `BlockHeight`.
-With a deadline it is `reset_allowance` then `adjust_allowance`, which needs
-the optional `TokenAllowanceExpiry` interface (`supports_expiry` probes it).
-Without one it is `delete_allowance` then `adjust_allowance`, which any `Token`
-supports, and the allowance never expires. Either way the first call's
-exclusive lock covers the re-grant, so a concurrent spend conflicts instead of
-landing beside it. Zero approval is `delete_allowance`. Expiry is inclusive
-and measured in Thruput blocks, not Stellar ledgers.
+`SEP41View` in `thruput-sep41` still calls `ERC20`, `ERC20Burn` and
+`ERC20Metadata`. It uses `ERC165` for discovery. This fixture exposes
+`InterfaceDiscovery` and the Token interfaces instead, so `is_supported`
+returns `None`. Use the Token clients directly for this fixture. For a
+working `SEP41View` example, see the [ERC20 issuer tests](../erc20_issuer/tests/sep41.rs).
 
 ## Semantic differences
 
@@ -60,5 +50,4 @@ operation and records.
 
 The delete methods free storage but do not yet route released collateral to
 the caller. Tests disable resource charges. Native-token and RPC/CLI adoption
-are separate follow-ups; the native-token conformance test remains disabled
-until its entrypoints match.
+are separate follow-ups. The native-token conformance suite still tests ERC20.

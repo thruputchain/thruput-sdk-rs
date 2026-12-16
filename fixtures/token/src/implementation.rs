@@ -45,7 +45,8 @@ impl TokenContract {
             throw(TokenError::AlreadyInitialized);
         }
 
-        self.config.set(config)
+        // Identical writes must conflict too: initialization can issue supply.
+        self.config.set_exclusive(config)
     }
 
     #[cfg(not(feature = "fixed-supply"))]
