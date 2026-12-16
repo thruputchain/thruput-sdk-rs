@@ -360,6 +360,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "itc_token"
+version = "0.2.0"
+dependencies = [
+ "itc_token",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-native-test",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.189"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -799,6 +809,33 @@ name = "thruput-syscall"
 version = "0.76.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6bb4d4cf757bbb2a6d415437cb21af6e1d1472279aac59d5dcee759ecca34f3"
+
+[[package]]
+name = "thruput-token-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-xdr",
+]
+
+[[package]]
+name = "thruput-token-native-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-test",
+]
+
+[[package]]
+name = "thruput-token-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+]
 
 [[package]]
 name = "thruput-trace"

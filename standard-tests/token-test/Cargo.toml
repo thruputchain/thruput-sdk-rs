@@ -1,0 +1,28 @@
+[package]
+name = "thruput-token-test"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+exclude.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Shared Token conformance test suite for Thruput contracts"
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thruput", "smart-contracts", "token", "testing"]
+categories = ["cryptography::cryptocurrencies", "development-tools::testing", "no-std"]
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+thruput-sdk = { workspace = true }
+thruput-token-if = { workspace = true }
+thruput-token-metadata-if = { workspace = true, optional = true}
+thiserror = { workspace = true }
+
+[features]
+metadata = ["dep:thruput-token-metadata-if"]
+# don't check operations expected to cause token abort
+no_check_aborts = []

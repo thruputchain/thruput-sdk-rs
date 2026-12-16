@@ -1,0 +1,49 @@
+[package]
+name = "token"
+description = "Example Token contract for the Thruput blockchain"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+fixed-supply = []
+entrypoints = []
+dev = [
+    "thruput-sdk/dev",
+    "thruput-token-if/dev",
+    "thruput-token-metadata-if/dev",
+]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. `thruput build -p token` derives `--bin token` from the
+# package name, so the name here must stay the underscored package name.
+# `required-features` keeps it out of host builds.
+[[bin]]
+name = "token"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-interface-discovery-if.workspace = true
+thruput-sdk = { workspace = true }
+thruput-token-if = { workspace = true }
+thruput-token-metadata-if = { workspace = true }
+
+[dev-dependencies]
+thruput-token-controls-if.workspace = true
+token = { path = ".", features = ["dev"] }
+thruput-token-native-test = { workspace = true, features = ["metadata"] }
+sha2.workspace = true
+
+[package.metadata.gnaw]
+rv32-artifact-vars = ["TOKEN_RV32_ARTIFACT"]

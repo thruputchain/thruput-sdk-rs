@@ -6,7 +6,7 @@
 #   1. the workspace-versioned crates up through `thruput-sdk`
 #   2. the standard-interface crates, which caret-depend on `thruput-sdk`
 #   3. the crates downstream of the standard interfaces: `thruput-spec-tool`
-#      and the `thruput-erc20-*-test` crates
+#      and the ERC20 and Token conformance crates
 #
 # The workspace-versioned crates release under one `v<version>` tag. The
 # standard-interface crates version independently of the workspace, each
@@ -83,6 +83,13 @@ env:
   # `<crate>-v<version>` tag. In dependency order: each implementation
   # component exact-pins its interface crate, so it comes after it.
   INTERFACE_PACKAGES: >-
+    thruput-interface-discovery-if
+    thruput-token-metadata-if
+    thruput-token-if
+    thruput-token-controls-if
+    thruput-token-pausable-if
+    thruput-token-permit-if
+    thruput-nft-if
     thruput-erc20-if
     thruput-erc20-metadata-if
     thruput-erc20-controls-if
@@ -99,6 +106,8 @@ env:
   # PRIMARY_PACKAGES.
   INTERFACE_DEPENDENT_PACKAGES: >-
     thruput-spec-tool
+    thruput-token-test
+    thruput-token-native-test
     thruput-erc20-test
     thruput-erc20-native-test
 
@@ -204,6 +213,14 @@ jobs:
             thruput-u256
             thruput-rv32-runtime
             thruput-sdk
+            thruput-interface-discovery-if
+            thruput-token-metadata-if
+            thruput-token-if
+            thruput-token-controls-if
+            thruput-token-pausable-if
+            thruput-token-permit-if
+            thruput-nft-if
+            thruput-token-test
             thruput-erc20-if
             thruput-erc20-metadata-if
             thruput-erc20-pausable-if
@@ -274,6 +291,10 @@ jobs:
             thruput-u256
             thruput-rv32-runtime
             thruput-sdk
+            thruput-interface-discovery-if
+            thruput-token-metadata-if
+            thruput-token-if
+            thruput-token-controls-if
             thruput-erc20-if
             thruput-erc20-metadata-if
             thruput-erc20-controls-if
@@ -304,6 +325,76 @@ jobs:
       # version published from the tag; otherwise the check fails (a
       # previous run died between tag push and publish: re-run from the
       # tagged commit, or delete the stale tag).
+      - name: Check thruput-token-if release
+        id: check-token-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-token-if
+          tag-prefix: 'thruput-token-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-token-metadata-if release
+        id: check-token-metadata-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-token-metadata-if
+          tag-prefix: 'thruput-token-metadata-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-token-controls-if release
+        id: check-token-controls-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-token-controls-if
+          tag-prefix: 'thruput-token-controls-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-token-pausable-if release
+        id: check-token-pausable-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-token-pausable-if
+          tag-prefix: 'thruput-token-pausable-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-token-permit-if release
+        id: check-token-permit-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-token-permit-if
+          tag-prefix: 'thruput-token-permit-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-interface-discovery-if release
+        id: check-interface_discovery-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-interface-discovery-if
+          tag-prefix: 'thruput-interface-discovery-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
+      - name: Check thruput-nft-if release
+        id: check-nft-if
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: check
+          packages: thruput-nft-if
+          tag-prefix: 'thruput-nft-if-v'
+          on-existing-tag: 'skip-if-published'
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+
       - name: Check thruput-erc20-if release
         id: check-erc20-if
         uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
@@ -434,6 +525,69 @@ jobs:
           packages: ${{ env.PRIMARY_PACKAGES }} ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
           github-token: ${{ github.token }}
 
+      - name: Tag thruput-token-if
+        if: ${{ inputs.dry_run == false && steps.check-token-if.outputs.release == 'true' }}
+        id: tag-token-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-token-if
+          tag-prefix: 'thruput-token-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-token-metadata-if
+        if: ${{ inputs.dry_run == false && steps.check-token-metadata-if.outputs.release == 'true' }}
+        id: tag-token-metadata-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-token-metadata-if
+          tag-prefix: 'thruput-token-metadata-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-token-controls-if
+        if: ${{ inputs.dry_run == false && steps.check-token-controls-if.outputs.release == 'true' }}
+        id: tag-token-controls-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-token-controls-if
+          tag-prefix: 'thruput-token-controls-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-token-pausable-if
+        if: ${{ inputs.dry_run == false && steps.check-token-pausable-if.outputs.release == 'true' }}
+        id: tag-token-pausable-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-token-pausable-if
+          tag-prefix: 'thruput-token-pausable-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-token-permit-if
+        if: ${{ inputs.dry_run == false && steps.check-token-permit-if.outputs.release == 'true' }}
+        id: tag-token-permit-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-token-permit-if
+          tag-prefix: 'thruput-token-permit-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-interface-discovery-if
+        if: ${{ inputs.dry_run == false && steps.check-interface_discovery-if.outputs.release == 'true' }}
+        id: tag-interface_discovery-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-interface-discovery-if
+          tag-prefix: 'thruput-interface-discovery-if-v'
+          github-token: ${{ github.token }}
+
+      - name: Tag thruput-nft-if
+        if: ${{ inputs.dry_run == false && steps.check-nft-if.outputs.release == 'true' }}
+        id: tag-nft-if
+        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          packages: thruput-nft-if
+          tag-prefix: 'thruput-nft-if-v'
+          github-token: ${{ github.token }}
+
       - name: Tag thruput-erc20-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-if.outputs.release == 'true' }}
         id: tag-erc20-if
@@ -559,6 +713,90 @@ jobs:
           # steps above; a host verify build here would fail for the
           # architecture-only runtime crate. Every publish step below skips
           # it too.
+          publish-args: --no-verify
+
+      - name: Publish thruput-interface-discovery-if
+        if: ${{ inputs.dry_run == false && steps.check-interface_discovery-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-interface-discovery-if
+          tag-prefix: 'thruput-interface-discovery-if-v'
+          git-tag: ${{ steps.tag-interface_discovery-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-token-metadata-if
+        if: ${{ inputs.dry_run == false && steps.check-token-metadata-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-token-metadata-if
+          tag-prefix: 'thruput-token-metadata-if-v'
+          git-tag: ${{ steps.tag-token-metadata-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-token-if
+        if: ${{ inputs.dry_run == false && steps.check-token-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-token-if
+          tag-prefix: 'thruput-token-if-v'
+          git-tag: ${{ steps.tag-token-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-token-controls-if
+        if: ${{ inputs.dry_run == false && steps.check-token-controls-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-token-controls-if
+          tag-prefix: 'thruput-token-controls-if-v'
+          git-tag: ${{ steps.tag-token-controls-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-token-pausable-if
+        if: ${{ inputs.dry_run == false && steps.check-token-pausable-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-token-pausable-if
+          tag-prefix: 'thruput-token-pausable-if-v'
+          git-tag: ${{ steps.tag-token-pausable-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-token-permit-if
+        if: ${{ inputs.dry_run == false && steps.check-token-permit-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-token-permit-if
+          tag-prefix: 'thruput-token-permit-if-v'
+          git-tag: ${{ steps.tag-token-permit-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
+          publish-args: --no-verify
+
+      - name: Publish thruput-nft-if
+        if: ${{ inputs.dry_run == false && steps.check-nft-if.outputs.release == 'true' }}
+        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        with:
+          mode: publish
+          packages: thruput-nft-if
+          tag-prefix: 'thruput-nft-if-v'
+          git-tag: ${{ steps.tag-nft-if.outputs.tag }}
+          bootstrap-token: ${{ secrets.CRATESIO_CREATE_PACKAGE_TOKEN }}
+          crate-owners: ${{ env.CRATE_OWNERS }}
           publish-args: --no-verify
 
       - name: Publish thruput-erc20-if

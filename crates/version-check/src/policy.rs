@@ -106,6 +106,41 @@ pub const OPERATOR_EXCEPTIONS: &[OperatorException] = &[
 /// workspace version.
 pub const OWN_VERSION_EXCEPTIONS: &[Named] = &[
     Named {
+        name: "thruput-token-controls-if",
+        reason: "standard interface with an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-token-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-token-metadata-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-token-pausable-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-token-permit-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-interface-discovery-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
+        name: "thruput-nft-if",
+        reason: "standard interfaces share an independent version line, bumped \
+                 on SDK semver-major rather than every release",
+    },
+    Named {
         name: "thruput-erc20-controls-if",
         reason: "standard interface with an independent version line, bumped \
                  on SDK semver-major rather than every release",

@@ -57,6 +57,7 @@ categories = ["cryptography::cryptocurrencies", "no-std"]
 
 [workspace.dependencies]
 thruput-erc20-controls-if = { path = "standard-interfaces/thruput-erc20-controls", version = "=0.1.85-rc.1" }
+thruput-token-controls-if = { path = "standard-interfaces/thruput-token-controls", version = "=0.1.85-rc.1" }
 # Thruput crates from local repository
 #
 # These version numbers need to match the overall workspace package
@@ -96,10 +97,16 @@ thruput-erc165-if = { path = "standard-interfaces/thruput-erc165", version = "=0
 thruput-erc20-if = { path = "standard-interfaces/thruput-erc20", version = "=0.1.85-rc.1" }
 thruput-erc20-metadata-if = { path = "standard-interfaces/thruput-erc20-metadata", version = "=0.1.85-rc.1" }
 thruput-erc20-pausable-if = { path = "standard-interfaces/thruput-erc20-pausable", version = "=0.1.85-rc.1" }
+thruput-interface-discovery-if = { path = "standard-interfaces/thruput-interface-discovery", version = "=0.1.85-rc.1" }
+thruput-token-if = { path = "standard-interfaces/thruput-token", version = "=0.1.85-rc.1" }
+thruput-token-metadata-if = { path = "standard-interfaces/thruput-token-metadata", version = "=0.1.85-rc.1" }
+thruput-token-pausable-if = { path = "standard-interfaces/thruput-token-pausable", version = "=0.1.85-rc.1" }
 thruput-access-control-if = { path = "standard-interfaces/thruput-access-control", version = "=0.1.85-rc.1" }
 thruput-signed-op-if = { path = "standard-interfaces/thruput-signed-op", version = "=0.1.85-rc.1" }
 thruput-erc20-permit-if = { path = "standard-interfaces/thruput-erc20-permit", version = "=0.1.85-rc.1" }
 thruput-erc721-if = { path = "standard-interfaces/thruput-erc721", version = "=0.1.85-rc.1" }
+thruput-token-permit-if = { path = "standard-interfaces/thruput-token-permit", version = "=0.1.85-rc.1" }
+thruput-nft-if = { path = "standard-interfaces/thruput-nft", version = "=0.1.85-rc.1" }
 # Standard-interface implementation components (also this repository)
 thruput-access-control = { path = "standard-impls/thruput-access-control", version = "=0.1.85-rc.1" }
 thruput-signed-op = { path = "standard-impls/thruput-signed-op", version = "=0.1.85-rc.1" }
@@ -107,6 +114,8 @@ thruput-sep41 = { path = "standard-impls/thruput-sep41", version = "=0.1.85-rc.1
 # Test-support crates
 thruput-erc20-test = { path = "standard-tests/erc20-test", version = "=0.68.0-rc.1" }
 thruput-erc20-native-test = { path = "standard-tests/erc20-native-test", version = "=0.68.0-rc.1" }
+thruput-token-test = { path = "standard-tests/token-test", version = "=0.68.0-rc.1" }
+thruput-token-native-test = { path = "standard-tests/token-native-test", version = "=0.68.0-rc.1" }
 # Unpublished test crates
 bigint-bench-if = { path = "crates/bigint-bench-if" }
 

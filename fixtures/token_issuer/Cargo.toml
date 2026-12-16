@@ -1,0 +1,46 @@
+[package]
+name = "token_issuer"
+description = "Token reference token with optional issuer controls"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev", "thruput-token-controls-if/dev", "thruput-token-if/dev", "thruput-token-permit-if/dev", "thruput-interface-discovery-if/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+[[bin]]
+name = "token_issuer"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-sdk.workspace = true
+thruput-token-controls-if.workspace = true
+thruput-token-if.workspace = true
+thruput-token-metadata-if.workspace = true
+thruput-token-permit-if.workspace = true
+thruput-interface-discovery-if.workspace = true
+
+[dev-dependencies]
+thruput-token-if = { workspace = true, features = ["dev"] }
+token_issuer = { path = ".", features = ["dev"] }
+permit_wallet = { package = "token_permit_wallet", path = "../token_permit_wallet", features = ["dev"] }
+thruput-signed-op-if = { workspace = true, features = ["dev"] }
+thruput-domain-separator = { workspace = true, features = ["std"] }
+ed25519-dalek.workspace = true
+
+[package.metadata.gnaw]
+# The issuer's permit tests are token_permit's suite.
+rv32-artifact-vars = ["ISSUER_TOKEN_RV32_ARTIFACT", "TOKEN_PERMIT_RV32_ARTIFACT"]

@@ -65,6 +65,7 @@ pub static GROUPS: &[Group] = &[
             "fixtures:rv32",
             "fixtures:specs",
             "fixtures:test",
+            "fixtures:fixed-supply",
             "fixtures:exception-stack",
             "fixtures:logging",
             "lint:fixtures",
@@ -199,6 +200,12 @@ pub static TASKS: &[Task] = &[
         fixtures_test,
     )
     .needs(&["fixtures:rv32"]),
+    Task::new(
+        "fixtures:fixed-supply",
+        "Check the fixed-supply token on the host and RV32",
+        fixed_supply,
+    )
+    .needs(&["cli"]),
     Task::new(
         "fixtures:exception-stack",
         "Exception handling with a 16 KiB rv32 stack",
@@ -407,6 +414,10 @@ fn sdk_test(ctx: &mut Ctx) -> Result {
         (
             "erc20-metadata-if",
             &["test", "-p", "thruput-erc20-metadata-if", "--all-targets"],
+        ),
+        (
+            "token-metadata-if",
+            &["test", "-p", "thruput-token-metadata-if", "--all-targets"],
         ),
         (
             "spec-tool",
@@ -661,6 +672,26 @@ fn fixtures_test(ctx: &mut Ctx) -> Result {
         ctx.step(step, |ctx| ctx.run(&cmd))?;
     }
     Ok(())
+}
+
+fn fixed_supply(ctx: &mut Ctx) -> Result {
+    let dir = ctx.repo.fixtures();
+    // Keep the fixed-supply ABI separate from the default token.rv32a.
+    let target = ctx.repo.target().join("fixed-supply");
+    let test = ctx.cargo(&dir, "test").args([
+        "-p",
+        "token",
+        "--features",
+        "fixed-supply",
+    ]);
+    ctx.run(&test)?;
+    let build = rv32::build_cmd(ctx, &dir, "token")
+        .args(["--features", "fixed-supply"])
+        .env("CARGO_TARGET_DIR", &target);
+    ctx.run(&build)?;
+    let artifacts = target.join("thruput");
+    specs::check_fixed_supply(&artifacts)?;
+    ctx.run(&test.env("TOKEN_RV32_ARTIFACT", artifacts.join("token.rv32a")))
 }
 
 /// The host check guards two past bugs, described in the `logging_if` docs.

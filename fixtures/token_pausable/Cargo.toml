@@ -1,0 +1,53 @@
+[package]
+name = "token_pausable"
+description = "Example pausable Token contract with metadata and role-based access control"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = [
+    "thruput-sdk/dev",
+    "thruput-token-if/dev",
+    "thruput-token-metadata-if/dev",
+    "thruput-token-pausable-if/dev",
+    "thruput-access-control-if/dev",
+    "thruput-access-control/dev",
+    "thruput-interface-discovery-if/dev",
+]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. `thruput build -p token_pausable` derives
+# `--bin token_pausable` from the package name, so the name here must stay the
+# underscored package name. `required-features` keeps it out of host builds.
+[[bin]]
+name = "token_pausable"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-sdk = { workspace = true }
+thruput-token-if = { workspace = true }
+thruput-token-metadata-if = { workspace = true }
+thruput-token-pausable-if = { workspace = true }
+thruput-access-control-if = { workspace = true }
+thruput-access-control = { workspace = true }
+thruput-interface-discovery-if = { workspace = true }
+
+[dev-dependencies]
+token_pausable = { path = ".", features = ["dev"] }
+# Only for the InterfaceDiscovery negative cases: an interface this token does not
+# implement, and a contract that does not implement InterfaceDiscovery.
+thruput-signed-op-if = { workspace = true, features = ["dev"] }
+counter = { path = "../counter", features = ["dev"] }

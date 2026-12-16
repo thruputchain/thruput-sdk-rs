@@ -19,6 +19,7 @@ members = [
     "contracts/htlc",
     "contracts/genesis_root",
     "contracts/itc_erc20",
+    "contracts/itc_token",
     # "contracts/manual_revert_caller",
     # "contracts/manual_revert_test",
     "contracts/no_syscall_test",
@@ -54,11 +55,13 @@ thruput-sdk = { path = "../crates/sdk" , version = "=0.68.0-rc.1" }
 thruput-domain-separator = { path = "../crates/domain-separator", version = "=0.68.0-rc.1", default-features = false }
 
 thruput-erc20-if = { path = "../standard-interfaces/thruput-erc20", version = "=0.1.85-rc.1" }
+thruput-token-if = { path = "../standard-interfaces/thruput-token", version = "=0.1.85-rc.1" }
 
 # Keyed by the packages' former names, which the contracts submodule's
 # itc_erc20 still uses.
 erc20-test = { package = "thruput-erc20-test", path = "../standard-tests/erc20-test", version = "=0.68.0-rc.1" }
 erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard-tests/erc20-native-test", version = "=0.68.0-rc.1" }
+token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.1" }
 
 # Dependencies from protocol-rs
 thruput-xdr = { version = "=0.76.0", features = ["xdrs", "syscalls"] }

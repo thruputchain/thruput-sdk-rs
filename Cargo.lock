@@ -1000,6 +1000,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thruput-interface-discovery-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "thruput-macros"
 version = "0.68.0-rc.1"
 dependencies = [
@@ -1029,6 +1037,16 @@ dependencies = [
  "thruput-xdr",
  "thruput-xdr-common",
  "thruput-xdrs",
+]
+
+[[package]]
+name = "thruput-nft-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-nft-if",
+ "thruput-sdk",
 ]
 
 [[package]]
@@ -1122,6 +1140,9 @@ dependencies = [
  "thruput-erc20-permit-if",
  "thruput-sdk",
  "thruput-signed-op-if",
+ "thruput-token-if",
+ "thruput-token-pausable-if",
+ "thruput-token-permit-if",
  "thruput-xdrs",
 ]
 
@@ -1165,6 +1186,76 @@ dependencies = [
  "thruput-native-exec",
  "thruput-xdr",
  "thruput-xdrs",
+]
+
+[[package]]
+name = "thruput-token-controls-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+]
+
+[[package]]
+name = "thruput-token-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-interface-discovery-if",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+ "thruput-xdr",
+]
+
+[[package]]
+name = "thruput-token-metadata-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-metadata-if",
+ "thruput-xdr",
+]
+
+[[package]]
+name = "thruput-token-native-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-test",
+]
+
+[[package]]
+name = "thruput-token-pausable-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "thruput-token-permit-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+]
+
+[[package]]
+name = "thruput-token-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
 ]
 
 [[package]]

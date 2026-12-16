@@ -765,6 +765,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "nft"
+version = "0.4.0"
+dependencies = [
+ "counter",
+ "nft",
+ "nft_receiver",
+ "thruput-interface-discovery-if",
+ "thruput-nft-if",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "nft_receiver"
+version = "0.4.0"
+dependencies = [
+ "nft_receiver",
+ "thruput-nft-if",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1337,6 +1358,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thruput-interface-discovery-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "thruput-macros"
 version = "0.68.0-rc.1"
 dependencies = [
@@ -1362,6 +1391,15 @@ dependencies = [
  "thruput-xdr",
  "thruput-xdr-common",
  "thruput-xdrs",
+]
+
+[[package]]
+name = "thruput-nft-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-sdk",
 ]
 
 [[package]]
@@ -1456,6 +1494,72 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6bb4d4cf757bbb2a6d415437cb21af6e1d1472279aac59d5dcee759ecca34f3"
 
 [[package]]
+name = "thruput-token-controls-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+]
+
+[[package]]
+name = "thruput-token-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-xdr",
+]
+
+[[package]]
+name = "thruput-token-metadata-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "heapless",
+ "thiserror",
+ "thruput-sdk",
+ "thruput-xdr",
+]
+
+[[package]]
+name = "thruput-token-native-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-test",
+]
+
+[[package]]
+name = "thruput-token-pausable-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "thruput-token-permit-if"
+version = "0.1.85-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+]
+
+[[package]]
+name = "thruput-token-test"
+version = "0.68.0-rc.1"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+]
+
+[[package]]
 name = "thruput-trace"
 version = "0.76.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1529,6 +1633,100 @@ dependencies = [
  "thruput-xdr-common",
  "thruput-xdr-derive",
  "thruput-xdr-repr",
+]
+
+[[package]]
+name = "token"
+version = "0.4.0"
+dependencies = [
+ "sha2",
+ "thruput-interface-discovery-if",
+ "thruput-sdk",
+ "thruput-token-controls-if",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+ "thruput-token-native-test",
+ "token",
+]
+
+[[package]]
+name = "token_issuer"
+version = "0.4.0"
+dependencies = [
+ "ed25519-dalek",
+ "thruput-domain-separator",
+ "thruput-interface-discovery-if",
+ "thruput-sdk",
+ "thruput-signed-op-if",
+ "thruput-token-controls-if",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+ "thruput-token-permit-if",
+ "token_issuer",
+ "token_permit_wallet",
+]
+
+[[package]]
+name = "token_low_level"
+version = "0.4.0"
+dependencies = [
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-native-test",
+ "token_low_level",
+]
+
+[[package]]
+name = "token_pausable"
+version = "0.4.0"
+dependencies = [
+ "counter",
+ "thruput-access-control",
+ "thruput-access-control-if",
+ "thruput-interface-discovery-if",
+ "thruput-sdk",
+ "thruput-signed-op-if",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+ "thruput-token-pausable-if",
+ "token_pausable",
+]
+
+[[package]]
+name = "token_permit"
+version = "0.4.0"
+dependencies = [
+ "ed25519-dalek",
+ "thruput-domain-separator",
+ "thruput-interface-discovery-if",
+ "thruput-sdk",
+ "thruput-signed-op-if",
+ "thruput-token-if",
+ "thruput-token-metadata-if",
+ "thruput-token-permit-if",
+ "token_permit",
+ "token_permit_wallet",
+]
+
+[[package]]
+name = "token_permit_wallet"
+version = "0.4.0"
+dependencies = [
+ "thiserror",
+ "thruput-sdk",
+ "thruput-signed-op",
+ "thruput-token-permit-if",
+ "token_permit_wallet",
+]
+
+[[package]]
+name = "token_raw_storage"
+version = "0.4.0"
+dependencies = [
+ "thruput-sdk",
+ "thruput-token-if",
+ "thruput-token-native-test",
+ "token_raw_storage",
 ]
 
 [[package]]

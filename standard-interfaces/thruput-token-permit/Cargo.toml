@@ -1,0 +1,32 @@
+[package]
+name = "thruput-token-permit-if"
+version = "0.1.85-rc.1"
+edition.workspace = true
+publish.workspace = true
+exclude.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Wallet-authorized bounded transfers and signed allowances for Thruput Token tokens"
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thruput", "smart-contracts", "token", "permit"]
+categories.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev", "dep:thiserror", "thruput-token-if/dev"]
+
+[dependencies]
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.1" }
+thruput-token-if = { path = "../thruput-token", version = "=0.1.85-rc.1" }
+thiserror = { workspace = true, optional = true }
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+[[bin]]
+name = "thruput_token_permit_if"
+path = "src/main.rs"
+required-features = ["entrypoints"]

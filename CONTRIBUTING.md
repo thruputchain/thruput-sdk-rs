@@ -6,6 +6,14 @@ the [README](README.md).
 [AGENTS.md](AGENTS.md) has the repository map, validation steps and change
 guidelines; read it before a larger change.
 
+## Name standard interfaces
+
+Use `Thruput` as the ABI prefix for new standard interfaces. Keep the Rust
+trait and client names short. For example, `#[contract(interface = "ThruputToken",
+client = TokenClient)]` on `trait Token` uses `ThruputToken` for discovery and
+entrypoint IDs. Use that same name in low-level calls and contract specs.
+Keep the short name in generated SDK APIs.
+
 ## Set up this repository
 
 Install [Rust with rustup](https://rustup.rs/), Git, and a native C/C++ linker.
