@@ -134,6 +134,17 @@ impl<T: CollectAuthHandles, const MAX: u32> CollectAuthHandles
     }
 }
 
+#[cfg(feature = "alloc-api")]
+impl<const MAX: u32> CollectAuthHandles for xdrs::StringM<MAX> {
+    #[inline(always)]
+    fn collect_auth_handles(
+        &self,
+        _out: &mut AuthHandleBuf,
+    ) -> Result<(), FaultString> {
+        Ok(())
+    }
+}
+
 impl<const MAX: u32> CollectAuthHandles for xdrs::BytesM<MAX> {
     #[inline(always)]
     fn collect_auth_handles(

@@ -223,6 +223,16 @@ pub use log::*;
 // Explicit: a glob would republish #[doc(hidden)] mintable internals.
 pub use encoded::Encoded;
 pub use mintable::{AuthTokenPreimage, Mintable, MintableType};
+
+/// An inline UTF-8 string with room for `N` bytes. Does not require `alloc`.
+///
+/// ```
+/// use thruput_sdk::BoundedString;
+///
+/// let name = BoundedString::<4>::try_from("café");
+/// assert!(name.is_err()); // Five UTF-8 bytes.
+/// ```
+pub use heapless::String as BoundedString;
 pub use re_throw::*;
 pub use receive_auth_handles::*;
 pub use rt::*;
