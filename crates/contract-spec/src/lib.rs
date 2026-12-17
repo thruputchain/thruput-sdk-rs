@@ -208,18 +208,11 @@ impl ContractTypeRefSpec for i128 {
 
 impl ContractTypeRefSpec for str {
     const INFO: ContractTypeInfo<'static> = ContractTypeInfo {
-        ty: view::ContractTypeView::String,
+        ty: view::ContractTypeView::String(u32::MAX),
     };
 }
 
-// Byte payloads deliberately lower to `Vector(U8, ...)`, never to
-// `ContractType::Bytes`, so the spec has a single canonical spelling for
-// byte sequences (the macro tests assert `Bytes` never appears). The
-// `Bytes` wire variant still exists; other-language SDKs must also avoid
-// emitting it, or identical interfaces will hash/compare unequal.
-//
-// A slice is an unbounded vector of its element; for `[u8]` that is the
-// byte-payload spelling above.
+// A slice is an unbounded vector, including `[u8]` for byte payloads.
 impl<T> ContractTypeRefSpec for [T]
 where
     T: ContractTypeRefSpec,
@@ -254,11 +247,15 @@ impl ContractTypeRefSpec for &str {
 }
 
 impl<const MAX: u32> ContractTypeRefSpec for xdr_common::StringM<MAX> {
-    const INFO: ContractTypeInfo<'static> = <str as ContractTypeRefSpec>::INFO;
+    const INFO: ContractTypeInfo<'static> = ContractTypeInfo {
+        ty: view::ContractTypeView::String(MAX),
+    };
 }
 
 impl<const MAX: usize> ContractTypeRefSpec for heapless::String<MAX> {
-    const INFO: ContractTypeInfo<'static> = <str as ContractTypeRefSpec>::INFO;
+    const INFO: ContractTypeInfo<'static> = ContractTypeInfo {
+        ty: view::ContractTypeView::String(MAX as u32),
+    };
 }
 
 impl<const MAX: u32> ContractTypeRefSpec for xdr_common::BytesM<MAX> {
@@ -323,9 +320,7 @@ where
 
 #[cfg(feature = "alloc")]
 impl ContractTypeRefSpec for String {
-    const INFO: ContractTypeInfo<'static> = ContractTypeInfo {
-        ty: view::ContractTypeView::String,
-    };
+    const INFO: ContractTypeInfo<'static> = <str as ContractTypeRefSpec>::INFO;
 }
 
 #[cfg(feature = "alloc")]

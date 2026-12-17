@@ -750,7 +750,6 @@ mod tests {
         let view_tokens = contract_type_view_tokens(&ty).unwrap().to_string();
 
         assert!(view_tokens.contains("type_ref :: < Option < Vec < u8 > > >"));
-        assert!(!view_tokens.contains("ContractTypeView :: Bytes"));
     }
 
     #[test]
@@ -769,7 +768,6 @@ mod tests {
         let view_tokens = contract_type_view_tokens(&ty).unwrap().to_string();
 
         assert!(view_tokens.contains("type_ref :: < Blob >"));
-        assert!(!view_tokens.contains("ContractTypeView :: Bytes"));
     }
 
     #[test]
@@ -796,7 +794,6 @@ mod tests {
             let tokens = contract_type_view_tokens(&ty).unwrap().to_string();
 
             assert!(tokens.contains("type_ref"));
-            assert!(!tokens.contains("ContractTypeView :: Bytes"));
         }
     }
 

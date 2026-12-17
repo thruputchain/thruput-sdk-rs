@@ -130,8 +130,9 @@ pub enum ContractTypeView<'a> {
     I64 = 5,
     U128 = 6,
     I128 = 7,
-    String = 8,
-    Bytes = 9,
+    /// Maximum byte length. `u32::MAX` means unbounded.
+    String(u32) = 8,
+    // Tag 9 was Bytes. Byte sequences use Vector or Array of U8.
     Address = 10,
     Option(&'a ContractTypeView<'a>) = 11,
     Vector(ContractVectorTypeView<'a>) = 12,
@@ -146,7 +147,7 @@ pub enum ContractTypeView<'a> {
     U256 = 18,
     I256 = 19,
     /// A value of the referenced type, carried on the wire as its encoding
-    /// inside `Bytes`.
+    /// inside a byte vector.
     Encoded(&'a ContractTypeView<'a>) = 20,
     /// A type the spec does not know: only inside [`Encoded`](Self::Encoded)
     /// or as a token's payload type.
@@ -447,8 +448,9 @@ impl From<ContractTypeView<'_>> for ContractType {
             ContractTypeView::I64 => ContractType::I64,
             ContractTypeView::U128 => ContractType::U128,
             ContractTypeView::I128 => ContractType::I128,
-            ContractTypeView::String => ContractType::String,
-            ContractTypeView::Bytes => ContractType::Bytes,
+            ContractTypeView::String(max_len) => {
+                ContractType::String { max_len }
+            }
             ContractTypeView::Address => ContractType::Address,
             ContractTypeView::Option(inner) => ContractType::Option {
                 option_inner: Box::new((*inner).into()),

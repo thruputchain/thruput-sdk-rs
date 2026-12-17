@@ -1462,9 +1462,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-spec"
-version = "0.76.0"
+version = "0.79.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c8393f0980d5fc6d8e7727549dec1de74daea42f86e24b3ccba30c17acf9877"
+checksum = "e48e948d72b162b7fac7fa1e8458b043bce5e46f82276332f4816eea96b2a043"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -1489,9 +1489,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-syscall"
-version = "0.76.0"
+version = "0.79.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6bb4d4cf757bbb2a6d415437cb21af6e1d1472279aac59d5dcee759ecca34f3"
+checksum = "874053ad7933bfe4783aa86b93b37dd28e3e8ae0e8e29ddfa459ca6b3f62e9f6"
 
 [[package]]
 name = "thruput-token-controls-if"
@@ -1561,9 +1561,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-trace"
-version = "0.76.0"
+version = "0.79.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ecfcb8ec0aca8f35bf3d5104f838619165af4e33e8a1207d53e2a9e975eb2b2"
+checksum = "cbdedd91e4220636b2ae3c34066b9788af6b06f3fe89098c6b6059be65b99e56"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -1580,9 +1580,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-xdr"
-version = "0.76.0"
+version = "0.79.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6625a4b5a36b8e79fc6c7ced32106ef846537241fac2ec27d0a5fe6751f4a69b"
+checksum = "dffc812bba50553071a5b59ece4816c0e22ce78a2e6634088abde893859873b7"
 dependencies = [
  "bs58",
  "serde",
