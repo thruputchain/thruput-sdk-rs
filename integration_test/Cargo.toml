@@ -51,17 +51,17 @@ categories = ["blockchain"]
 edition = "2024"
 
 [workspace.dependencies]
-thruput-sdk = { path = "../crates/sdk" , version = "=0.68.0-rc.1" }
-thruput-domain-separator = { path = "../crates/domain-separator", version = "=0.68.0-rc.1", default-features = false }
+thruput-sdk = { path = "../crates/sdk" , version = "=0.68.0-rc.2" }
+thruput-domain-separator = { path = "../crates/domain-separator", version = "=0.68.0-rc.2", default-features = false }
 
-thruput-erc20-if = { path = "../standard-interfaces/thruput-erc20", version = "=0.1.85-rc.1" }
-thruput-token-if = { path = "../standard-interfaces/thruput-token", version = "=0.1.85-rc.1" }
+thruput-erc20-if = { path = "../standard-interfaces/thruput-erc20", version = "=0.1.85-rc.2" }
+thruput-token-if = { path = "../standard-interfaces/thruput-token", version = "=0.1.85-rc.2" }
 
 # Keyed by the packages' former names, which the contracts submodule's
 # itc_erc20 still uses.
-erc20-test = { package = "thruput-erc20-test", path = "../standard-tests/erc20-test", version = "=0.68.0-rc.1" }
-erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard-tests/erc20-native-test", version = "=0.68.0-rc.1" }
-token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.1" }
+erc20-test = { package = "thruput-erc20-test", path = "../standard-tests/erc20-test", version = "=0.68.0-rc.2" }
+erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard-tests/erc20-native-test", version = "=0.68.0-rc.2" }
+token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.2" }
 
 # Dependencies from protocol-rs
 thruput-xdr = { version = "=0.79.0", features = ["xdrs", "syscalls"] }
