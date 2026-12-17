@@ -33,7 +33,7 @@ fn addr(byte: u8) -> ContractAddress {
 #[contract_type]
 pub struct Label {
     pub name: String,
-    pub codes: (BoundedString<5>, xdr::StringM<5>),
+    pub codes: (heapless::String<5>, xdr::StringM<5>),
 }
 
 #[contract_type]

@@ -260,17 +260,6 @@ pub use thruput_macros::{
 
 pub use thruput_contract_spec::ContractTypeName;
 
-/// An inline UTF-8 string with room for `N` bytes. Does not require `alloc`.
-///
-/// ```
-/// use thruput_sdk::BoundedString;
-///
-/// let name = BoundedString::<5>::try_from("café").unwrap();
-/// assert_eq!(name.len(), 5);
-/// assert!(BoundedString::<4>::try_from("café").is_err());
-/// ```
-pub type BoundedString<const N: usize> = heapless::String<N>;
-
 // "Storage" facility
 
 pub mod storage;
