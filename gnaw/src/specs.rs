@@ -58,7 +58,7 @@ pub static SPECS: &[Spec] = &[
     Spec {
         contract: "free_fn_unnamed",
         checks: &[
-            Has(r#""format":"thruput_contract_spec_v1""#),
+            Has(r#""format":"thruput_contract_spec_v2""#),
             Has(r#""name":"_unnamed_interface""#),
             Has(r#""version":"0.4.0""#),
         ],
