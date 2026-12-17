@@ -1,39 +1,7 @@
 #![cfg_attr(not(feature = "dev"), no_std)]
 #![allow(clippy::result_large_err)]
-//! Nft non-fungible tokens for Thruput: the token interface, its
-//! optional metadata, and the receiver hook behind safe transfers.
-//!
-//! The shapes follow [EIP-721] and OpenZeppelin's `IERC721` so that a
-//! contract ported from Solidity keeps its vocabulary: `owner_of`,
-//! `transfer_from`, `approve` and `set_approval_for_all` mean what they
-//! mean there. A token id is a [`SHA256Hash`] rather than a `uint256`: 32
-//! opaque bytes, the same shape as an address or a role, so a collection
-//! may number its tokens, hash their content, or mint under any other
-//! scheme. Minting and burning are their own events rather than transfers
-//! from or to the zero address. Metadata may live at a URI, as `tokenURI`
-//! has it, or on chain as [`TokenMetadata`] spells out. The
-//! zero address is an ordinary destination; its one role is standing for
-//! "no approval" in [`Nft::get_approved`] and [`Nft::approve`], as
-//! `address(0)` does in Solidity.
-//!
-//! # Safe transfers
-//!
-//! Thruput has no externally owned accounts: every address is a contract
-//! or nothing. A token sent to an address with no contract, or to one with
-//! no way to move it on, is stuck. [`Nft::safe_transfer_from`] guards
-//! against that the way Ethereum does, by calling
-//! [`NftReceiver::on_nft_received`] on the destination after the
-//! transfer and throwing [`NftError::InvalidReceiver`] when the call
-//! cannot be made. Where Solidity's hook returns a magic selector to say
-//! "yes", here the callee simply returns; throwing rejects the transfer and
-//! the exception propagates to the caller unchanged, so a receiver can
-//! state its reason.
-//!
-//! The runtime rejects reentrancy, so a receiver that calls back into the
-//! token inside the hook (to forward the token, say) faults instead. Record
-//! what arrived and act on it in a later call.
-//!
-//! [EIP-721]: https://eips.ethereum.org/EIPS/eip-721
+//! The [`Nft`] interface for non-fungible tokens, optional [`NftMetadata`],
+//! and the [`NftReceiver`] hook for safe transfers.
 
 mod error;
 pub use error::*;
@@ -114,15 +82,15 @@ pub const CONTRACT_ADDR_ZERO: &ContractAddress =
 ///
 /// Implementations must throw exactly these [`NftError`]s:
 ///
-/// - [`NftError::NonexistentToken`] — any query or transfer naming a
+/// - [`NftError::NonexistentToken`]: any query or transfer naming a
 ///   token id that has no owner.
-/// - [`NftError::IncorrectOwner`] — a transfer whose `from` is not the
+/// - [`NftError::IncorrectOwner`]: a transfer whose `from` is not the
 ///   token's owner.
-/// - [`NftError::InsufficientApproval`] — a transfer by a caller who is
+/// - [`NftError::InsufficientApproval`]: a transfer by a caller who is
 ///   neither the owner, the approved address, nor an approved operator.
-/// - [`NftError::InvalidApprover`] — `approve` by a caller who is
+/// - [`NftError::InvalidApprover`]: `approve` by a caller who is
 ///   neither the owner nor an approved operator.
-/// - [`NftError::InvalidReceiver`] — a safe transfer to an address
+/// - [`NftError::InvalidReceiver`]: a safe transfer to an address
 ///   without an `on_nft_received` entrypoint.
 ///
 /// A receiver hook that throws propagates its own exception through
@@ -208,9 +176,9 @@ pub trait Nft {
 ///
 /// # Error contract
 ///
-/// - [`NftError::NonexistentToken`] — a query naming a token id that has
+/// - [`NftError::NonexistentToken`]: a query naming a token id that has
 ///   no owner.
-/// - [`NftError::NoTokenUri`] — [`token_uri`](Self::token_uri) for a
+/// - [`NftError::NoTokenUri`]: [`token_uri`](Self::token_uri) for a
 ///   token whose metadata is on chain.
 #[contract(
     interface = "ThruputNftMetadata",

@@ -1,12 +1,5 @@
-//! Pausable Token events, mirroring OpenZeppelin's `Pausable`:
-//!
-//! - `event Paused(address account)` — emitted when the pause is triggered
-//!   by `account`.
-//! - `event Unpaused(address account)` — emitted when the pause is lifted
-//!   by `account`.
-//!
-//! `account` is carried in the payload (not as a topic), matching the
-//! Solidity events, which do not index it.
+//! Pause and resume events identify the caller in the event payload,
+//! not in an indexed topic.
 
 use core::fmt;
 use thruput_sdk::{

@@ -1,21 +1,5 @@
-//! End-to-end permit: an owner signs off-chain, someone else submits.
-//!
-//! The submitter does two things in one frame: takes the signed operation to
-//! the owner's wallet, which mints the grant token the request asks for, and
-//! passes that token down into the Token. The owner's balance lives at the wallet's
-//! address — the wallet *is* the account — so the identity the token acts on
-//! is the address that minted the grant, and the assertions below are about
-//! what a submitter can and cannot change about a signature they are merely
-//! carrying.
-//!
-//! # Blocks, not sequence points
-//!
-//! Every transaction in a block executes against the state the *previous*
-//! block left, and sees none of its neighbours' writes; conflicting writes
-//! are settled at commit, where the loser fails nondeterministically. So each
-//! write below is followed by `advance_block` before anything reads it, and
-//! "submit the same permit twice" is two different tests: in one block it is
-//! a commit conflict, across blocks it is a consumed pair.
+//! Test signed permits from wallet authorization through grant consumption.
+//! Cover key rotation and replay within a block and across blocks.
 
 use ed25519_dalek::{Signer, SigningKey};
 use permit_wallet::{PermitWalletClient, WalletRequest};
@@ -66,9 +50,7 @@ fn public_key(seed: &[u8; 32]) -> Ed25519PublicKey {
     )
 }
 
-/// A funded token at `token_address()`, a second at `other_token_address()`,
-/// and Alice's wallet holding every minted unit — all visible, because the
-/// block that wrote them has been advanced past.
+/// Deploy two tokens, fund Alice's wallet and advance the block.
 fn setup() -> thruput_sdk::TestEnvironmentHandle {
     let env = thruput_sdk::TestEnvironment::no_cost();
 
@@ -209,9 +191,7 @@ fn mint_grant<T: thruput_sdk::mintable::MintableType>(
         .assume()
 }
 
-/// Submit `op` as `spender()`: mint the grant at the wallet, then pass it into
-/// `token_address()`'s `increase_allowance_signed` — the whole flow, in one
-/// frame.
+/// Mint the grant and increase the allowance in one frame as `spender()`.
 fn submit_permit(
     env: &thruput_sdk::TestEnvironmentHandle,
     op: Operation<WalletRequest>,
@@ -351,8 +331,7 @@ fn only_the_named_spender_may_redeem_a_grant_directly() {
     let env = setup();
     let (op, signature) = alice_permit(&env);
 
-    // The grant is genuine — Alice signed it — but it names `spender()`, and
-    // `receiver()` is the one presenting it.
+    // Alice authorized `spender()`, but `receiver()` presents the grant.
     env.transact(|tx| {
         tx.call(&receiver()).run(move || {
             let grant = mint_grant(op, &signature);
@@ -370,12 +349,8 @@ fn only_the_named_spender_may_redeem_a_grant_directly() {
     assert_eq!(balance_of(&env, receiver()), 0);
 }
 
-/// Within one block, replay is settled by the commit protocol, not the cache.
-///
-/// Both submissions execute against the previous block's state, so both see
-/// the pair unconsumed, both verify, and both would write it. Identical
-/// values commit side by side — which is why `consume` takes the slot under
-/// an *exclusive* lock: the second commit conflicts instead of landing.
+/// Both submissions see the previous block's unused pair. The exclusive
+/// write in `consume` makes the second submission fail at commit.
 #[test]
 fn a_second_submission_in_the_same_block_loses_at_commit() {
     let env = setup();
@@ -458,9 +433,7 @@ fn a_signature_from_another_key_is_refused() {
 fn a_permit_signed_for_another_wallet_is_refused() {
     let env = setup();
     let expiry = current_height(&env) + HORIZON;
-    // Same key, same body, same uniquifier — only the wallet the preimage
-    // names differs, which is what stops one wallet's signature being
-    // replayed at another.
+    // Only the wallet address differs in the signing preimage.
     let (op, signature) = sign(
         &ALICE_SEED,
         &ContractAddress::named("some-other-wallet"),
@@ -542,11 +515,8 @@ fn rotating_the_wallet_key_refuses_outstanding_permits() {
     assert_eq!(balance_of(&env, wallet_address()), MINTED);
 }
 
-/// Refusal is a throw, a throw reverts the frame, and a reverted frame writes
-/// nothing — so a refused permit does not consume its pair. Rotate back to
-/// the key that signed it and the very same bytes are valid again. "Refused
-/// while rotated out" is the guarantee; "retired" would be a stronger claim
-/// than the interface can make, since it requires refusal to throw.
+/// Rejection rolls back the replay entry. Restoring the signing key lets
+/// the same unused permit succeed before it expires.
 #[test]
 fn a_permit_from_a_former_key_revives_if_the_wallet_rotates_back() {
     let env = setup();
@@ -587,8 +557,7 @@ fn a_grant_minted_for_one_token_cannot_be_consumed_at_another() {
                 .increase_allowance_signed(grant);
         })
     });
-    // Refused by `ConsumeAuthToken` inside the other token's frame — the
-    // check lives in the runtime, not in either contract's code.
+    // The runtime rejects the grant when the wrong token consumes it.
     result.assert_abort();
 }
 

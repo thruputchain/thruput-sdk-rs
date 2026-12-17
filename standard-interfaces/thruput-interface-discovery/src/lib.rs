@@ -1,38 +1,9 @@
-//! InterfaceDiscovery for Thruput: a contract answers "do you implement interface
-//! X?" for an [`InterfaceId`].
-//!
-//! On Ethereum an interface id is the XOR of the interface's function
-//! selectors and `supportsInterface` is a hand-maintained claim. Here every
-//! `#[contract]` trait already carries an `INTERFACE_ID` derived from its name
-//! and major version — the pair that namespaces its entrypoint IDs — and every
-//! `#[contract]` impl block leaves a record of that id in the contract's
-//! interface table (see `thruput_sdk::interface_table`). So the claim is not
-//! written at all: [`implements!`] reads it off the impls that actually
-//! linked.
+//! Query the interfaces a contract implements by [`InterfaceId`].
+//! Add both discovery entrypoints using the contract's linked interface table:
 //!
 //! ```ignore
 //! thruput_interface_discovery_if::impl_interface_discovery!();
 //! ```
-//!
-//! That expands to a `#[contract] impl InterfaceDiscovery` on a hidden stateless
-//! struct whose `supports_interface` is `implements!(id)` and whose
-//! `supports_interfaces` answers a list of ids the same way, one call for
-//! all of them; the methods take no `self`, so no storage struct is
-//! involved. Contracts that do not invoke it carry neither entrypoint and
-//! no records in their image: the table is anchored only by the reader
-//! behind [`implements!`], so it is dropped from any image that never
-//! calls it.
-//!
-//! The Ethereum detection dance (a 30k-gas `staticcall`, then probing
-//! `0xffffffff`) is unnecessary: a contract without this interface throws
-//! the typed `LibraryExn::UnknownMethod`, which
-//! [`InterfaceDiscoveryClient::supports`] reads as "unsupported", and there is no
-//! fallback function to lie.
-//!
-//! The claim remains self-reported in the sense that it describes this
-//! contract's own code: `supports_interface` says "I export these
-//! entrypoints under this interface's spec", nothing more. Treat it as a
-//! dispatch hint, not an authorization boundary.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 #![allow(clippy::result_large_err)]

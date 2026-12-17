@@ -47,9 +47,9 @@ pub const CONTRACT_ADDR_ZERO: &ContractAddress =
 /// delegate mint authority. Destruction lives in extensions: holder burns in
 /// `TokenBurn`, forced destruction in `TokenClawback`.
 ///
-/// - [`TokenError::TooLarge`] — an operation would drive a balance or
+/// - [`TokenError::TooLarge`]: an operation would drive a balance or
 ///   allowance below zero (overdraft) or above `i128::MAX`.
-/// - [`TokenError::NegativeAmount`] — a transfer amount is negative.
+/// - [`TokenError::NegativeAmount`]: a transfer amount is negative.
 #[contract(
     interface = "ThruputToken",
     client = TokenClient,

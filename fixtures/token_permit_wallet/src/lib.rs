@@ -1,17 +1,5 @@
-//! A wallet that authorizes Token permits from off-chain signatures.
-//!
-//! This is the owner's half of the permit flow. The token contract never sees
-//! a public key or a signature: a submitter brings the signed operation here,
-//! [`SignedOp::execute_signed_op`] validates it and mints the grant auth token
-//! the request asks for, naming the requested Token as consumer, and the
-//! submitter carries that token down into the token contract. Which key is
-//! currently authoritative is therefore wallet state, not something derived
-//! from the wallet's address.
-//!
-//! A signature binds exactly one payload type (the preimage covers its
-//! `TYPE_DEF`), so the wallet signs [`WalletRequest`], one enum spanning every
-//! operation it serves. Adding a variant changes that `TYPE_DEF` and retires
-//! every outstanding signature.
+//! This wallet verifies signed permit requests against the current owner key
+//! and mints grants for the requested token contract.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 
@@ -34,7 +22,8 @@ type PermitGrantPreimage = <PermitGrant as MintableType>::Preimage;
 type DeleteAllowanceGrantPreimage =
     <DeleteAllowanceGrant as MintableType>::Preimage;
 
-/// The body the owner signs: which grant the wallet should mint.
+/// The owner signs this request to select the grant. Adding a variant
+/// changes `TYPE_DEF` and invalidates outstanding signatures.
 #[contract_type]
 pub enum WalletRequest {
     /// Mint a [`PermitGrant`]: a transfer or allowance of up to `amount`.
@@ -43,8 +32,7 @@ pub enum WalletRequest {
     DeleteAllowance(DeleteAllowanceRequest) = 1,
 }
 
-/// Why the wallet refused, as distinct from why an operation failed
-/// verification — those are
+/// Wallet errors. Signature verification failures use
 /// [`SignedOpError`](thruput_signed_op::SignedOpError).
 #[contract_exception]
 #[non_exhaustive]
@@ -89,13 +77,8 @@ impl PermitWallet {
     /// Replace the accepted key. Throws [`WalletError::NotAdministrator`]
     /// unless the caller is the administrator.
     ///
-    /// Permits signed by the previous key stop being honored here for as long
-    /// as it is not the owner: authority lives in the wallet, so revocation is
-    /// a write rather than something a token contract has to be told about.
-    /// It is not permanent, though — see [`execute_signed_op`] — so rotating
-    /// *back* to a key re-admits whatever it signed and never submitted.
-    ///
-    /// [`execute_signed_op`]: SignedOp::execute_signed_op
+    /// The wallet rejects permits signed by the previous key. Restoring that
+    /// key makes its unused, unexpired permits valid again.
     pub fn rotate_owner(&mut self, new_owner: &Ed25519PublicKey) {
         if get_caller() != self.administrator.get() {
             throw(WalletError::NotAdministrator);

@@ -1,43 +1,9 @@
 #![cfg_attr(not(feature = "dev"), no_std)]
 #![allow(clippy::result_large_err)]
 
-//! Off-chain approval for tokens: the Thruput analogue of ERC-2612.
-//!
-//! An owner signs a request off-chain; anyone submits it. The token never
-//! sees the owner's key, and never sees the signature either. The submitter
-//! takes the signed operation to the owner's wallet — a contract implementing
-//! `SignedOp` — which validates it under its own policy and mints a grant auth
-//! token naming the token contract as consumer. The submitter passes that
-//! token down into an [`TokenPermit`] method, and the token contract consumes
-//! it, learning the owner from the runtime as the minter address. Nothing the
-//! submitter says about who is approving is trusted; a grant cannot reach any
-//! contract but its named consumer, and cannot be consumed twice.
-//!
-//! Taking a `Signed<...>` grant rather than an operation and a signature is
-//! what keeps this interface independent of *how* the owner authorizes. A
-//! `SignedOp` wallet is one minter; an ERC1271 wallet, a multisig, a
-//! governance contract or any other holder of the balance can mint the same
-//! grant, and the token cannot tell them apart — nor needs to. Rotation,
-//! multiple keys and weighted thresholds are the minter's business, and a key
-//! it no longer accepts stops producing grants the moment it says so.
-//! Deriving an owner address from a signing key would instead pin the key an
-//! account was *created* with, and keep honoring a rotated-out one.
-//!
-//! # A grant is a one-shot allowance
-//!
-//! An auth token lives only as long as the transaction that minted it, and is
-//! spent by the one call that consumes it. That already makes it an allowance
-//! scoped to a single use, so [`TokenPermit::transfer_from_signed`] spends it
-//! directly — up to the granted amount, with nothing left behind — and is the
-//! path to prefer. ERC-2612 has no such option: allowances are Ethereum's
-//! workaround for not being able to hand over a capability at all.
-//!
-//! A standing allowance is still what a spender needs when it draws later, in
-//! another transaction, or through code that only speaks
-//! [`Token::transfer_from`](thruput_token_if::Token::transfer_from). For
-//! that, [`TokenPermit::increase_allowance_signed`] turns a grant into
-//! allowance, and [`TokenPermit::delete_allowance_signed`] is the owner's signed
-//! way to take it back.
+//! The owner's wallet authorizes a single-use grant for one token contract.
+//! [`TokenPermit`] consumes it in the same transaction to transfer tokens
+//! or change a standing allowance.
 
 mod error;
 pub use error::*;
@@ -46,22 +12,9 @@ use thruput_sdk::signer::Signed;
 use thruput_sdk::{ContractAddress, contract};
 use thruput_token_if::{Amount, TokenError};
 
-/// What an owner approves to grant a spender up to `amount`: the request a
-/// wallet validates and turns into a [`PermitGrant`].
-///
-/// The token contract never sees this type; it is the contract between the
-/// owner, their wallet and any off-chain signer. The body the owner actually
-/// signs is the wallet's own type carrying this one (in the example
-/// `permit_wallet`, a variant of its `WalletRequest` enum), and that type's
-/// `TYPE_DEF` goes into the signed-operation preimage. It covers these fields,
-/// so a client that reproduces them in a different order, or under a
-/// different name, produces a signature the wallet will not accept.
-///
-/// `token` is load-bearing. The preimage binds the network and the *verifying
-/// contract* — the wallet — but says nothing about which token the approval
-/// is for, so without naming it here a submitter could have the grant minted
-/// for a different Token the owner also holds. The wallet uses it as the
-/// grant's consumer.
+/// The wallet uses the signed `token` field to name the only contract
+/// that can consume the [`PermitGrant`]. Sign the wallet's exact request
+/// type: its `TYPE_DEF` covers field names and order.
 #[thruput_sdk::contract_type]
 pub struct PermitRequest {
     /// The token contract the approval is for.
@@ -76,10 +29,8 @@ pub struct PermitRequest {
 /// by [`TokenPermit::transfer_from_signed`] or
 /// [`TokenPermit::increase_allowance_signed`].
 ///
-/// It carries no owner: the consumer reads that from the minter address that
-/// [`Signed::consume`] returns, which the runtime supplies and no caller can
-/// forge. It carries no token address either — the mint names the token as
-/// the node's consumer, so no other contract can consume it.
+/// [`Signed::consume`] returns the minter as the owner. Only the token
+/// contract named as the consumer can use the grant.
 #[thruput_sdk::contract_type]
 pub struct PermitGrant {
     pub spender: ContractAddress,
@@ -88,14 +39,9 @@ pub struct PermitGrant {
     pub amount: Amount,
 }
 
-/// What an owner approves to revoke a spender's standing allowance: the
-/// counterpart of [`PermitRequest`], turned into a [`DeleteAllowanceGrant`] and
-/// signed the same way, inside the wallet's own body type.
-///
-/// A separate type rather than a [`PermitRequest`] with a zero amount, so the
-/// signed body says which operation the owner approved: a grant signed to
-/// raise an allowance can never be redeemed to delete one, or the reverse.
-/// `token` is load-bearing for the same reason it is in [`PermitRequest`].
+/// A signed request to revoke a spender's allowance on `token`. The wallet
+/// mints a [`DeleteAllowanceGrant`]. A separate request type prevents a
+/// signature for an increase from authorizing a deletion or vice versa.
 #[thruput_sdk::contract_type]
 pub struct DeleteAllowanceRequest {
     /// The token contract whose allowance is deleted.
@@ -112,12 +58,8 @@ pub struct DeleteAllowanceGrant {
     pub spender: ContractAddress,
 }
 
-/// A Token that accepts approvals as auth tokens.
-///
-/// Every method takes a grant token and treats its minter as the owner. The
-/// caller obtained it from the owner's wallet in this same transaction —
-/// typically `SignedOp::execute_signed_op` — and passes it down; the token
-/// contract has no opinion about how it was minted.
+/// Each method consumes a grant in the transaction that minted it and
+/// treats the minter as the owner. The wallet decides how to authorize it.
 ///
 /// # Error contract
 ///
@@ -125,11 +67,11 @@ pub struct DeleteAllowanceGrant {
 /// reject an operation with additional errors, exposed through the client's
 /// unknown-error path.
 ///
-/// - [`TokenPermitError::NotSpender`] — `transfer_from_signed` called by
+/// - [`TokenPermitError::NotSpender`]: `transfer_from_signed` called by
 ///   anyone other than the grant's `spender`.
-/// - [`TokenPermitError::ExceedsGrant`] — `transfer_from_signed` asked to move
+/// - [`TokenPermitError::ExceedsGrant`]: `transfer_from_signed` asked to move
 ///   more than the grant's `amount`.
-/// - [`TokenError::TooLarge`] — the owner's balance cannot cover the transfer,
+/// - [`TokenError::TooLarge`]: the owner's balance cannot cover the transfer,
 ///   or an allowance would leave the representable range.
 ///
 /// A grant minted for another token never reaches the implementation: the
