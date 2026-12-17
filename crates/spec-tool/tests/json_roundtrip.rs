@@ -112,8 +112,8 @@ fn all_primitive_types_roundtrip() {
         ContractType::I128,
         ContractType::U256,
         ContractType::I256,
-        ContractType::String,
-        ContractType::Bytes,
+        ContractType::String { max_len: u32::MAX },
+        ContractType::String { max_len: 0 },
         ContractType::Address,
     ];
     let methods: Vec<ContractSpecMethod> = all_primitives
@@ -170,6 +170,24 @@ fn nested_option_roundtrips() {
             }),
         },
     ));
+}
+
+#[test]
+fn rendered_json_preserves_nested_string_limits() {
+    for max_len in [0, 5, u32::MAX] {
+        let spec = spec_with_method(
+            "label",
+            ContractType::Option {
+                option_inner: Box::new(ContractType::String { max_len }),
+            },
+        );
+        let json = thruput_spec_tool::render_spec_json(&spec);
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            value["interfaces"][0]["methods"][0]["return_type"]["inner"],
+            serde_json::json!({"kind": "string", "max_len": max_len})
+        );
+    }
 }
 
 #[test]
@@ -465,7 +483,12 @@ fn union_with_struct_case_roundtrips() {
                             },
                             ContractField {
                                 name: s("data"),
-                                ty: ContractType::Bytes,
+                                ty: ContractType::Vector {
+                                    vector: ContractVectorType {
+                                        element: Box::new(ContractType::U8),
+                                        max_len: u32::MAX,
+                                    },
+                                },
                             },
                         ]
                         .try_into()
@@ -687,11 +710,11 @@ fn kitchen_sink_roundtrips() {
                     fields: vec![
                         ContractField {
                             name: s("name"),
-                            ty: ContractType::String,
+                            ty: ContractType::String { max_len: 32 },
                         },
                         ContractField {
                             name: s("symbol"),
-                            ty: ContractType::String,
+                            ty: ContractType::String { max_len: 8 },
                         },
                         ContractField {
                             name: s("decimals"),

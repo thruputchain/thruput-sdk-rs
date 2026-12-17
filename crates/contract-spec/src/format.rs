@@ -39,7 +39,7 @@
 pub const RAW_SECTION_PREFIX: &str = "thruputspecraw";
 
 /// Wire-format version of the raw spec section this SDK produces and parses.
-pub const RAW_SPEC_FORMAT: u32 = 6;
+pub const RAW_SPEC_FORMAT: u32 = 7;
 
 /// Name of the raw spec ELF section this SDK emits.
 ///
@@ -47,13 +47,14 @@ pub const RAW_SPEC_FORMAT: u32 = 6;
 /// [`RAW_SPEC_FORMAT`] because `#[link_section = ...]` in `thruput-macros`
 /// needs a literal anyway; `raw_section_name_matches_its_parts` pins the
 /// three against each other.
-pub const RAW_SECTION_NAME: &str = "thruputspecrawv6";
+pub const RAW_SECTION_NAME: &str = "thruputspecrawv7";
 
 /// Name of the finalized spec ELF section.
 ///
 /// It holds a `ContractSpec`, whose layout is governed by the protocol-level
-/// `thruput-spec` crate, so the suffix moves when that layout does. `v3`
-/// adds generic types and the `Encoded`, `Opaque` and `AnyOf` kinds; `v2`
+/// `thruput-spec` crate, so the suffix moves when that layout does. `v4`
+/// adds string byte limits and retires the `Bytes` kind. `v3`
+/// added generic types and the `Encoded`, `Opaque` and `AnyOf` kinds; `v2`
 /// added method effects; `v1` added segmented spec ids. Rebuild contracts and
 /// bindings after updating the toolchain; legacy decoding is not supported.
 ///
@@ -65,7 +66,7 @@ pub const RAW_SECTION_NAME: &str = "thruputspecrawv6";
 /// finalized section only ever reaches a reader in an unlowered build
 /// artifact: `thruput-rv32-lower` drops both spec sections, so nothing
 /// deployed carries one.
-pub const FINAL_SECTION_NAME: &str = "thruputspecv3";
+pub const FINAL_SECTION_NAME: &str = "thruputspecv4";
 
 /// What an ELF section name means to the spec pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

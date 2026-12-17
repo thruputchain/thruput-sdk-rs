@@ -13,7 +13,7 @@ pub use thruput_contract_spec::{
 };
 
 /// The `format` field of every `.spec.json` this crate renders.
-pub const FINAL_FORMAT_TAG: &str = "thruput_contract_spec_v1";
+pub const FINAL_FORMAT_TAG: &str = "thruput_contract_spec_v2";
 
 /// Parse the contents of a raw spec ELF section.
 ///

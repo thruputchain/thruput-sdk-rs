@@ -64,8 +64,8 @@ erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard
 token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.1" }
 
 # Dependencies from protocol-rs
-thruput-xdr = { version = "=0.76.0", features = ["xdrs", "syscalls"] }
-thruput-syscall = { version = "=0.76.0" }
+thruput-xdr = { version = "=0.79.0", features = ["xdrs", "syscalls"] }
+thruput-syscall = { version = "=0.79.0" }
 
 # External crates.io dependencies
 sha2 = { version = "0.11.0", default-features = false }

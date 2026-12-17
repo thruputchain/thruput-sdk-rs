@@ -1018,8 +1018,7 @@ fn validate_type(ty: &ContractType) -> Result<(), SpecToolError> {
         | ContractType::I128
         | ContractType::U256
         | ContractType::I256
-        | ContractType::String
-        | ContractType::Bytes
+        | ContractType::String { .. }
         | ContractType::Address => Ok(()),
         _ => Err(SpecToolError::UnsupportedVariant(
             "unknown ContractType variant".to_string(),
@@ -1288,8 +1287,7 @@ fn collect_named_types(
         | ContractType::I128
         | ContractType::U256
         | ContractType::I256
-        | ContractType::String
-        | ContractType::Bytes
+        | ContractType::String { .. }
         | ContractType::Address => {}
         // A variant this tool doesn't know about must fail loudly, not
         // silently drop its typedefs from the spec.
@@ -1411,8 +1409,9 @@ pub fn type_to_json(ty: &ContractType) -> serde_json::Value {
         ContractType::I128 => json!({"kind": "i128"}),
         ContractType::U256 => json!({"kind": "u256"}),
         ContractType::I256 => json!({"kind": "i256"}),
-        ContractType::String => json!({"kind": "string"}),
-        ContractType::Bytes => json!({"kind": "bytes"}),
+        ContractType::String { max_len } => {
+            json!({"kind": "string", "max_len": max_len})
+        }
         ContractType::Address => json!({"kind": "address"}),
         ContractType::Option { option_inner } => {
             json!({"kind": "option", "inner": type_to_json(option_inner)})

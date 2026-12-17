@@ -240,7 +240,7 @@ fn emit_raw_typedef_fragment(
         #[allow(rust_analyzer::inactive_code)]
         #[cfg(target_arch = "riscv32")]
         #[doc(hidden)]
-        #[unsafe(link_section = "thruputspecrawv6")]
+        #[unsafe(link_section = "thruputspecrawv7")]
         // `#[used]` keeps the section live through ELF linking so the CLI
         // can extract it.
         #[used]
@@ -562,7 +562,7 @@ mod tests {
         assert!(
             tokens.contains(
                 "# [cfg (target_arch = \"riscv32\")] # [doc (hidden)] \
-                 # [unsafe (link_section = \"thruputspecrawv6\")] # [used] \
+                 # [unsafe (link_section = \"thruputspecrawv7\")] # [used] \
                  static __thruput_spec_raw_typedef_fragment_Envelope"
             ),
             "{tokens}"

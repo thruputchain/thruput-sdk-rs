@@ -223,8 +223,7 @@ fn borrowed_views_convert_to_owned_model() {
         ContractTypeView::I64,
         ContractTypeView::U128,
         ContractTypeView::I128,
-        ContractTypeView::String,
-        ContractTypeView::Bytes,
+        ContractTypeView::String(5),
         ContractTypeView::Address,
         option_named_error,
         vec_named_payload,
@@ -348,8 +347,7 @@ fn borrowed_views_convert_to_owned_model() {
                 ContractType::I64,
                 ContractType::U128,
                 ContractType::I128,
-                ContractType::String,
-                ContractType::Bytes,
+                ContractType::String { max_len: 5 },
                 ContractType::Address,
                 ContractType::Option {
                     option_inner: Box::new(named("DemoError")),
@@ -634,8 +632,8 @@ fn enum_numbering_and_fragment_tags_are_pinned() {
     assert_xdr_tag(&ContractType::I64, 5);
     assert_xdr_tag(&ContractType::U128, 6);
     assert_xdr_tag(&ContractType::I128, 7);
-    assert_xdr_tag(&ContractType::String, 8);
-    assert_xdr_tag(&ContractType::Bytes, 9);
+    assert_xdr_tag(&ContractType::String { max_len: 5 }, 8);
+    assert!(decode::<ContractType>(&[9]).is_err());
     assert_xdr_tag(&ContractType::Address, 10);
     assert_xdr_tag(
         &ContractType::Option {
@@ -784,6 +782,37 @@ fn assert_view_matches_owned(
     assert_eq!(encode(&view).unwrap(), bytes);
     assert_eq!(txs::encode(&view).unwrap(), txs::encode(&owned).unwrap());
     assert_eq!(decode::<ContractType>(&bytes).unwrap(), owned);
+}
+
+#[test]
+fn string_and_byte_limits_roundtrip() {
+    use thruput_contract_spec::type_ref;
+
+    for ty in [type_ref::<String>(), type_ref::<&str>()] {
+        assert_view_matches_owned(
+            ty,
+            ContractType::String { max_len: u32::MAX },
+        );
+    }
+    for ty in [
+        type_ref::<heapless::String<5>>(),
+        type_ref::<xdr_common::StringM<5>>(),
+    ] {
+        assert_view_matches_owned(ty, ContractType::String { max_len: 5 });
+    }
+    assert_view_matches_owned(
+        type_ref::<xdr_common::StringM<0>>(),
+        ContractType::String { max_len: 0 },
+    );
+    assert_view_matches_owned(
+        type_ref::<xdr_common::BytesM<5>>(),
+        ContractType::Vector {
+            vector: ContractVectorType {
+                element: Box::new(ContractType::U8),
+                max_len: 5,
+            },
+        },
+    );
 }
 
 #[test]
@@ -1070,10 +1099,6 @@ fn contract_type_ref_helpers_cover_primitives_and_composites() {
             element: &ContractTypeView::U8,
             max_len: u32::MAX,
         })
-    );
-    assert_eq!(
-        thruput_contract_spec::type_ref::<&str>(),
-        ContractTypeView::String
     );
     assert_eq!(
         thruput_contract_spec::type_ref::<Vec<u32>>(),

@@ -2601,7 +2601,7 @@ fn ids_sharing_a_final_segment_survive_and_keep_their_references() {
     // would be caught as a conflicting shape even if the ids went unread.
     let metas = [
         ("a", a.clone(), ContractType::U32),
-        ("b", b.clone(), ContractType::String),
+        ("b", b.clone(), ContractType::String { max_len: u32::MAX }),
         ("a_v2", a_v2.clone(), ContractType::U64),
         ("a_inner", a_inner.clone(), ContractType::Bool),
     ];

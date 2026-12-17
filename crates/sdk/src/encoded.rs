@@ -5,7 +5,7 @@ use core::fmt;
 use core::marker::PhantomData;
 
 /// A value of type `T`, carried on the wire as its CXS encoding inside
-/// `Bytes`: a length prefix, then `T`'s encoding. It is not `T` written
+/// a byte vector: a length prefix, then `T`'s encoding. It is not `T` written
 /// inline.
 ///
 /// The length prefix is what makes `T` optional to know. A caller that does
