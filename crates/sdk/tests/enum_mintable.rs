@@ -21,6 +21,7 @@ pub enum Action {
     Noop = 0,
     Delegated(Signed<PermitData>) = 1,
     Pair { id: u32, permit: Signed<PermitData> } = 2,
+    Transfer((Signed<u64>, String, Signed<u64>)) = 3,
 }
 
 type ActionPreimage = <Action as MintableType>::Preimage;
@@ -28,6 +29,41 @@ type PermitPreimage = <PermitData as MintableType>::Preimage;
 
 fn addr(byte: u8) -> ContractAddress {
     ContractAddress::from([byte; 32])
+}
+
+#[test]
+fn tuple_payload_preserves_string_and_signed_child_order() {
+    let node = build_auth_token_node::<Action>(AuthTokenPreimage {
+        consumer: addr(1),
+        data: ActionPreimage::Transfer((
+            AuthTokenPreimage {
+                consumer: addr(2),
+                data: 42,
+            },
+            "café".into(),
+            AuthTokenPreimage {
+                consumer: addr(3),
+                data: 7,
+            },
+        )),
+    });
+    assert_eq!(node.child_nodes.len(), 2);
+    assert_eq!(node.child_nodes[0].consumer_address, addr(2));
+    assert_eq!(node.child_nodes[1].consumer_address, addr(3));
+
+    let mut decoded: Action =
+        xdrs::cxs::decode(node.payload.as_ref()).unwrap();
+    decoded
+        .receive_auth_handles(&mut [11, 22].into_iter())
+        .unwrap();
+    let mut handles = AuthHandleBuf::new();
+    decoded.collect_auth_handles(&mut handles).unwrap();
+    assert_eq!(handles, [11, 22]);
+    let Action::Transfer((first, label, second)) = decoded else {
+        panic!("expected a transfer");
+    };
+    assert_eq!((first.handle(), second.handle()), (11, 22));
+    assert_eq!(label, "café");
 }
 
 #[test]

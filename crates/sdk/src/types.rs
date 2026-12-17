@@ -1,6 +1,6 @@
 //! Types
 
-pub use xdrs::{BytesM, VecM};
+pub use xdrs::{BytesM, StringM, VecM};
 
 pub use thruput_xdr::auth_claim::AuthClaim;
 pub use thruput_xdr::auth_claim::AuthClaimType;

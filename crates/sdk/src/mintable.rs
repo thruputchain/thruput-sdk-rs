@@ -167,6 +167,9 @@ impl_mintable_type_leaf!(
     crate::types::ContractEntrypointID,
 );
 
+#[cfg(feature = "alloc-api")]
+impl_mintable_type_leaf!(alloc::string::String);
+
 impl<const MAX: u32> MintableType for BytesM<MAX> {
     type Preimage = BytesM<MAX>;
 }
@@ -252,6 +255,9 @@ impl_mintable_leaf!(
     crate::types::ContractEntrypointID,
 );
 
+#[cfg(feature = "alloc-api")]
+impl_mintable_leaf!(alloc::string::String);
+
 impl<const MAX: u32> Mintable for BytesM<MAX> {
     fn mint_into_parent(
         preimage: BytesM<MAX>,
@@ -291,6 +297,50 @@ impl<const N: usize> Mintable for [u8; N] {
         preimage
     }
 }
+
+macro_rules! impl_mintable_tuple {
+    ($(($($name:ident),+)),+ $(,)?) => {
+        $(
+            impl<$($name: MintableType),+> MintableType for ($($name,)+) {
+                type Preimage = ($($name::Preimage,)+);
+            }
+
+            impl<$($name: Mintable),+> Mintable for ($($name,)+)
+            where
+                $($name::Preimage: WriteXDR + for<'r> ReadXDR<'r>,)+
+            {
+                #[allow(non_snake_case)]
+                fn mint_into_parent(
+                    preimage: Self::Preimage,
+                    children: &mut ChildNodeBuf,
+                ) -> Self {
+                    let ($($name,)+) = preimage;
+                    ($($name::mint_into_parent($name, children),)+)
+                }
+            }
+        )+
+    };
+}
+
+// Match the arities supported by XDR and ContractTypeRefSpec.
+impl_mintable_tuple!(
+    (A),
+    (A, B),
+    (A, B, C),
+    (A, B, C, D),
+    (A, B, C, D, E),
+    (A, B, C, D, E, F),
+    (A, B, C, D, E, F, G),
+    (A, B, C, D, E, F, G, H),
+    (A, B, C, D, E, F, G, H, I),
+    (A, B, C, D, E, F, G, H, I, J),
+    (A, B, C, D, E, F, G, H, I, J, K),
+    (A, B, C, D, E, F, G, H, I, J, K, L),
+    (A, B, C, D, E, F, G, H, I, J, K, L, M),
+    (A, B, C, D, E, F, G, H, I, J, K, L, M, N),
+    (A, B, C, D, E, F, G, H, I, J, K, L, M, N, O),
+    (A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P),
+);
 
 impl<T: Mintable> Mintable for Option<T>
 where

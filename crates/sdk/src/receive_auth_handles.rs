@@ -151,6 +151,17 @@ impl<T: ReceiveAuthHandles, const MAX: u32> ReceiveAuthHandles
     }
 }
 
+#[cfg(feature = "alloc-api")]
+impl<const MAX: u32> ReceiveAuthHandles for xdrs::StringM<MAX> {
+    #[inline(always)]
+    fn receive_auth_handles(
+        &mut self,
+        _handles: &mut impl Iterator<Item = u32>,
+    ) -> Result<(), AuthTokenError> {
+        Ok(())
+    }
+}
+
 impl<const MAX: u32> ReceiveAuthHandles for xdrs::BytesM<MAX> {
     #[inline(always)]
     fn receive_auth_handles(
