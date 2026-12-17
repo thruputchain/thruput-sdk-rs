@@ -30,6 +30,61 @@ fn addr(byte: u8) -> ContractAddress {
     ContractAddress::from([byte; 32])
 }
 
+#[contract_type]
+pub struct Label {
+    pub name: String,
+    pub codes: (BoundedString<5>, xdr::StringM<5>),
+}
+
+#[contract_type]
+pub enum LabeledTransfer {
+    Transfer((Signed<u64>, Label, Signed<u64>)) = 0,
+    Empty = 1,
+}
+
+#[test]
+fn tuple_payload_preserves_strings_and_signed_child_order() {
+    type TransferPreimage = <LabeledTransfer as MintableType>::Preimage;
+    type LabelPreimage = <Label as MintableType>::Preimage;
+    let label = LabelPreimage {
+        name: "transfer 🦀".into(),
+        codes: ("café".try_into().unwrap(), "other".try_into().unwrap()),
+    };
+    let node = build_auth_token_node::<LabeledTransfer>(AuthTokenPreimage {
+        consumer: addr(1),
+        data: TransferPreimage::Transfer((
+            AuthTokenPreimage {
+                consumer: addr(2),
+                data: 42,
+            },
+            label,
+            AuthTokenPreimage {
+                consumer: addr(3),
+                data: 7,
+            },
+        )),
+    });
+    assert_eq!(node.child_nodes.len(), 2);
+    assert_eq!(node.child_nodes[0].consumer_address, addr(2));
+    assert_eq!(node.child_nodes[1].consumer_address, addr(3));
+
+    let mut decoded: LabeledTransfer =
+        xdrs::cxs::decode(node.payload.as_ref()).unwrap();
+    decoded
+        .receive_auth_handles(&mut [11, 22].into_iter())
+        .unwrap();
+    let mut handles = AuthHandleBuf::new();
+    decoded.collect_auth_handles(&mut handles).unwrap();
+    assert_eq!(handles, [11, 22]);
+    let LabeledTransfer::Transfer((first, label, second)) = decoded else {
+        panic!("expected a transfer");
+    };
+    assert_eq!((first.handle(), second.handle()), (11, 22));
+    assert_eq!(label.name, "transfer 🦀");
+    assert_eq!(label.codes.0.as_str(), "café");
+    assert_eq!(label.codes.1.as_slice(), b"other");
+}
+
 #[test]
 fn unit_variant_mints_no_children() {
     let node = build_auth_token_node::<Action>(AuthTokenPreimage {
