@@ -17,8 +17,9 @@ updates:
     # Keep in sync with /cooldown.toml.
     cooldown:
       default-days: 8
-      exclude:
-        - "thruput-*" # first-party crates
+    # First-party crates: we bump these ourselves when we release them.
+    ignore:
+      - dependency-name: "thruput-*"
     open-pull-requests-limit: 9
     groups:
       rust-dependencies:

@@ -172,7 +172,8 @@ the guest-only runtime from host builds.
 New crate releases must be older than a cooldown period before a lockfile
 takes them.
 First-party `thruput-*` crates are exempt. Dependabot opens weekly update pull
-requests under this cooldown. To update a lockfile yourself, use
+requests under this cooldown; it ignores first-party crates, which we bump by
+hand. To update a lockfile yourself, use
 [cargo-cooldown](https://crates.io/crates/cargo-cooldown) instead of
 `cargo update`:
 
