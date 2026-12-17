@@ -1,6 +1,6 @@
 [package]
 name = "thruput-token-permit-if"
-version = "0.1.85-rc.1"
+version = "0.1.85-rc.2"
 edition.workspace = true
 publish.workspace = true
 exclude.workspace = true
@@ -17,8 +17,8 @@ entrypoints = []
 dev = ["thruput-sdk/dev", "dep:thiserror", "thruput-token-if/dev"]
 
 [dependencies]
-thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.1" }
-thruput-token-if = { path = "../thruput-token", version = "=0.1.85-rc.1" }
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.2" }
+thruput-token-if = { path = "../thruput-token", version = "=0.1.85-rc.2" }
 thiserror = { workspace = true, optional = true }
 
 [lib]
