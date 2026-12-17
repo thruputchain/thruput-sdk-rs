@@ -1,7 +1,5 @@
-//! A low-level implementation of Token.
-//!
-//! (Another Token implementation using the storage layer
-//! can be found in `token`.)
+//! Define Token entrypoints as free functions using raw storage syscalls.
+//! `token_raw_storage` uses the same syscalls in trait implementations.
 
 // If the interface's `Amount` type changes away from `i128`, our casts
 // below will be necessary

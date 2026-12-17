@@ -1,4 +1,5 @@
-//! An implementation of Token
+//! Implement the Token traits with typed storage. Both `token_raw_storage`
+//! and `token_low_level` use raw storage syscalls instead.
 
 use crate::interface::*;
 use thruput_sdk::block::get_block_height;

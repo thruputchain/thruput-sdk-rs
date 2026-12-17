@@ -549,6 +549,32 @@ fn burn_needs_authorization_and_removes_the_token() {
     result.assert_success();
 }
 
+#[test]
+fn transfers_of_different_tokens_in_one_block_merge_balances() {
+    let env = TestEnvironment::no_cost();
+    let addr = deploy_token(&env);
+
+    for n in [1, 2] {
+        env.transact(|tx| {
+            tx.call(&ALICE).run(move || {
+                NftClient::new(&addr).transfer_from(&ALICE, &BOB, &id(n));
+            })
+        })
+        .assert_success();
+    }
+    env.advance_block();
+    env.transact(|tx| {
+        tx.call(&ALICE).run(move || {
+            let token = NftClient::new(&addr);
+            assert_eq!(token.owner_of(&id(1)), BOB);
+            assert_eq!(token.owner_of(&id(2)), BOB);
+            assert_eq!(token.balance_of(&ALICE), 0);
+            assert_eq!(token.balance_of(&BOB), 2);
+        })
+    })
+    .assert_success();
+}
+
 /// Two transactions in one block both execute against the previous
 /// block's state, in which Alice owns the token: each would record Bob as
 /// the owner and move one balance. The exclusive lock on the owner slot

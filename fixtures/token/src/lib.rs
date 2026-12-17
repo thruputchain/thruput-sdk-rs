@@ -1,4 +1,4 @@
-//! Token contract interface and implementation
+//! Token fixture with typed storage and trait implementations.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 

@@ -1,5 +1,5 @@
-//! A Token implementation that manages balances via raw storage keys and syscalls
-//! instead of the typed storage layer.
+//! Implement the Token traits with raw storage syscalls. `token_low_level`
+//! uses the same syscalls but defines its entrypoints as free functions.
 
 // If the interface's `Amount` type changes away from `i128`, our casts
 // below will be necessary

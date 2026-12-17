@@ -1,4 +1,4 @@
-//! Token implementation without storage feature
+//! Token fixture with raw storage syscalls and trait implementations.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 

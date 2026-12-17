@@ -1,4 +1,4 @@
-//! Token low-level implementation
+//! Token fixture with raw storage syscalls and free-function entrypoints.
 
 #![cfg_attr(not(feature = "dev"), no_std)]
 

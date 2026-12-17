@@ -1,30 +1,11 @@
 //! An implementation of Nft with metadata.
 //!
-//! Storage is laid out so that unrelated transfers never contend:
-//!
-//! - `owners` and `token_approvals` are keyed by token id, so two transfers
-//!   touch the same slot only when they move the same token, which must
-//!   serialize anyway.
-//! - `balances` are [`NNInt`] counters adjusted with lazy increments, which
-//!   merge: an owner sending two tokens in one block, or receiving one while
-//!   sending another, produces two deltas, not a conflict.
-//! - `operator_approvals` are set or deleted, never read-modify-written.
-//!
-//! Every slot is written under an exclusive lock. Two transactions in one
-//! block execute against the same prior state, so two transfers of one
-//! token to the same recipient would agree on the new owner and, with
-//! plain writes, both commit, moving the balances twice. Exclusive writes
-//! let one of them land and fail the other at commit.
-//!
-//! Metadata is per token, chosen at mint: a URI, or the fields on chain.
-//!
-//! Minting is restricted to the administrator named at `initialize`, as in
-//! the `token` example; burning is open to anyone the token's owner has
-//! authorized, as in OpenZeppelin's `ERC721Burnable`.
+//! Exclusive owner writes prevent two transfers of the same token in one
+//! block. Lazy balance updates let transfers of different tokens merge.
 
 use crate::interface::*;
 use thruput_sdk::call::CallError;
-use thruput_sdk::storage::{Deletable, Map, NNInt, Value};
+use thruput_sdk::storage::{Balance, Deletable, Map, Value};
 use thruput_sdk::*;
 
 #[thruput_sdk::storage]
@@ -32,7 +13,7 @@ use thruput_sdk::*;
 pub struct NftContract {
     config: Value<Config>,
     owners: Map<TokenId, Value<ContractAddress>>,
-    balances: Map<ContractAddress, NNInt>,
+    balances: Map<ContractAddress, Balance>,
     token_approvals: Map<TokenId, Value<ContractAddress>>,
     operator_approvals:
         Map<ContractAddress, Map<ContractAddress, Value<bool>>>,
@@ -125,8 +106,8 @@ impl NftContract {
         ensure(owner == *from, NftError::IncorrectOwner);
 
         self.token_approvals.at_mut_exclusive(token_id).delete();
-        self.balances.at_mut(from).inc(-1);
-        self.balances.at_mut(to).inc(1);
+        self.balances.at_mut(from).lazy_decrease(1);
+        self.balances.at_mut(to).lazy_increase(1);
         self.owners.at_mut_exclusive(token_id).set(to);
 
         log_transfer_event(from, to, token_id);
@@ -164,11 +145,9 @@ impl Nft for NftContract {
     fn balance_of(&self, owner: &ContractAddress) -> u64 {
         self.balances
             .at(owner)
-            .try_get()
-            .none_if_missing()
-            .unwrap_or(0)
+            .get()
             .try_into()
-            .unwrap_or_else(|_| throw(LibraryExn::NonNegativeIntUnderflow))
+            .unwrap_or_else(|_| throw(LibraryExn::NonNegativeIntOverflow))
     }
 
     fn owner_of(&self, token_id: &TokenId) -> ContractAddress {
@@ -316,7 +295,7 @@ impl NftContract {
             NftAdminError::TokenAlreadyMinted,
         );
 
-        self.balances.at_mut(to).inc(1);
+        self.balances.at_mut(to).lazy_increase(1);
         self.owners.at_mut_exclusive(token_id).set(to);
         self.metadata.at_mut_exclusive(token_id).set(&metadata);
 
@@ -336,7 +315,7 @@ impl NftContract {
         );
 
         self.token_approvals.at_mut_exclusive(token_id).delete();
-        self.balances.at_mut(&owner).inc(-1);
+        self.balances.at_mut(&owner).lazy_decrease(1);
         self.owners.at_mut_exclusive(token_id).delete();
         self.metadata.at_mut_exclusive(token_id).delete();
 
