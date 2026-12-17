@@ -1,0 +1,26 @@
+[package]
+name = "thruput-token-native-test"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+exclude.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Native-execution harness for the Token conformance tests"
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thruput", "smart-contracts", "token", "testing"]
+categories = ["cryptography::cryptocurrencies", "development-tools::testing"]
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+thruput-sdk = { workspace = true, features = ["dev"] }
+thruput-token-if = { workspace = true }
+thruput-token-test = { workspace = true }
+
+[features]
+metadata = ["thruput-token-test/metadata"]
+no_check_aborts = ["thruput-token-test/no_check_aborts"]

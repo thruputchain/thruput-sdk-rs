@@ -1,0 +1,50 @@
+[package]
+name = "token_permit"
+description = "Example Token with wallet-authorized bounded transfers and signed allowances"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = [
+    "thruput-sdk/dev",
+    "thruput-token-if/dev",
+    "thruput-token-permit-if/dev",
+]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. `thruput build -p token_permit` derives
+# `--bin token_permit` from the package name, so the name here must stay the
+# underscored package name. `required-features` keeps it out of host builds.
+[[bin]]
+name = "token_permit"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-interface-discovery-if.workspace = true
+thruput-sdk = { workspace = true }
+thruput-token-if = { workspace = true }
+thruput-token-permit-if = { workspace = true }
+
+[dev-dependencies]
+thruput-token-metadata-if.workspace = true
+token_permit = { path = ".", features = ["dev"] }
+permit_wallet = { package = "token_permit_wallet", path = "../token_permit_wallet", features = ["dev"] }
+thruput-signed-op-if = { workspace = true, features = ["dev"] }
+thruput-domain-separator = { workspace = true, features = ["std"] }
+ed25519-dalek = { workspace = true }
+
+[package.metadata.gnaw]
+rv32-artifact-vars = ["TOKEN_PERMIT_RV32_ARTIFACT"]

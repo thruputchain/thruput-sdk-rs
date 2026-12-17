@@ -1,0 +1,28 @@
+[package]
+name = "thruput-token-pausable-if"
+version = "0.1.85-rc.1"
+edition.workspace = true
+publish.workspace = true
+exclude.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Token pausable-extension standard interface for Thruput smart contracts"
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thruput", "smart-contracts", "token"]
+categories.workspace = true
+
+[features]
+dev = ["thruput-sdk/dev", "dep:thiserror"]
+
+[dependencies]
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.1" }
+thiserror = { workspace = true, optional = true }
+
+[target.'cfg(not(target_arch = "riscv32"))'.dependencies]
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.1", features = ["std"] }
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false

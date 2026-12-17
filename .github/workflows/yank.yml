@@ -32,11 +32,18 @@ on:
           - thruput-erc20-metadata-if
           - thruput-erc20-controls-if
           - thruput-erc20-pausable-if
+          - thruput-token-if
+          - thruput-token-metadata-if
+          - thruput-token-controls-if
+          - thruput-token-pausable-if
           - thruput-signed-op-if
           - thruput-signed-op
           - thruput-erc20-permit-if
           - thruput-erc165-if
           - thruput-erc721-if
+          - thruput-token-permit-if
+          - thruput-interface-discovery-if
+          - thruput-nft-if
           - thruput-sep41
           - thruput-access-control-if
           - thruput-access-control
@@ -71,6 +78,8 @@ env:
     thruput-spec-tool
     thruput-erc20-test
     thruput-erc20-native-test
+    thruput-token-test
+    thruput-token-native-test
 
 jobs:
   yank:

@@ -132,11 +132,8 @@ The current set:
 - Manifests under `standard-interfaces/` and `standard-impls/` caret-depend on
   `thruput-sdk` rather than pinning it, because the published interface and
   implementation-component crates are compatible with any SDK patch release.
-- The standard-interface crates (`thruput-erc20-controls-if`, `thruput-erc20-if`,
-  `thruput-erc20-metadata-if`,
-  `thruput-erc20-pausable-if`, `thruput-access-control-if`, `thruput-erc165-if`,
-  `thruput-erc721-if`,
-  `thruput-signed-op-if`, `thruput-erc20-permit-if`) and the
+- The crates under `standard-interfaces/` (including both the ERC and
+  Thruput token interfaces) and the
   `thruput-access-control`, `thruput-signed-op` and `thruput-sep41`
   components, plus `version-mismatch-helper`, declare their own versions
   instead of inheriting the workspace version.

@@ -42,6 +42,15 @@ const SIGNED_OP_ERROR_FRAGMENTS: &[SpecFragmentView<'static>] =
 const ERC20_PERMIT_ERROR_FRAGMENTS: &[SpecFragmentView<'static>] =
     &[thruput_erc20_permit_if::__thruput_spec_fragment_ERC20PermitError];
 
+const TOKEN_ERROR_FRAGMENTS: &[SpecFragmentView<'static>] =
+    &[thruput_token_if::__thruput_spec_fragment_TokenError];
+
+const TOKEN_PAUSABLE_ERROR_FRAGMENTS: &[SpecFragmentView<'static>] =
+    &[thruput_token_pausable_if::__thruput_spec_fragment_TokenPausableError];
+
+const TOKEN_PERMIT_ERROR_FRAGMENTS: &[SpecFragmentView<'static>] =
+    &[thruput_token_permit_if::__thruput_spec_fragment_TokenPermitError];
+
 pub const REGISTRY: &[DescribableType] = &[
     DescribableType {
         name: "LibraryExn",
@@ -82,6 +91,26 @@ pub const REGISTRY: &[DescribableType] = &[
             <thruput_erc20_permit_if::ERC20PermitError as thruput_sdk::exn::Exn>::SELECTOR,
         fragments: ERC20_PERMIT_ERROR_FRAGMENTS,
         root: <thruput_erc20_permit_if::ERC20PermitError as ContractTypeName>::NAME,
+    },
+    DescribableType {
+        name: "TokenError",
+        selector: <thruput_token_if::TokenError as thruput_sdk::exn::Exn>::SELECTOR,
+        fragments: TOKEN_ERROR_FRAGMENTS,
+        root: <thruput_token_if::TokenError as ContractTypeName>::NAME,
+    },
+    DescribableType {
+        name: "TokenPausableError",
+        selector: <thruput_token_pausable_if::TokenPausableError
+            as thruput_sdk::exn::Exn>::SELECTOR,
+        fragments: TOKEN_PAUSABLE_ERROR_FRAGMENTS,
+        root: <thruput_token_pausable_if::TokenPausableError as ContractTypeName>::NAME,
+    },
+    DescribableType {
+        name: "TokenPermitError",
+        selector:
+            <thruput_token_permit_if::TokenPermitError as thruput_sdk::exn::Exn>::SELECTOR,
+        fragments: TOKEN_PERMIT_ERROR_FRAGMENTS,
+        root: <thruput_token_permit_if::TokenPermitError as ContractTypeName>::NAME,
     },
 ];
 
@@ -174,6 +203,15 @@ pub fn write_output<W: Write>(
 #[cfg(test)]
 mod registry_tests {
     use super::*;
+
+    #[test]
+    fn token_selectors_match_the_wire_names() {
+        assert_eq!(lookup("TokenError").unwrap().selector, 0x1919b9fd41187557);
+        assert_eq!(
+            lookup("TokenPermitError").unwrap().selector,
+            0x4adae772c406a03f
+        );
+    }
 
     #[test]
     fn native_token_selectors_match_the_protocol_constants() {

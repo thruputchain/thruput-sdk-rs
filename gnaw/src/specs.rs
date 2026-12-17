@@ -24,6 +24,8 @@ pub enum Check {
     /// Interface, method, and argument names are not ids; use [`Check::Has`].
     HasId(&'static str),
     LacksId(&'static str),
+    /// The named interface itself declares this exception.
+    Throws(&'static str, &'static str),
 }
 
 use Check::*;
@@ -179,6 +181,42 @@ pub static SPECS: &[Spec] = &[
     },
     Spec {
         contract: "erc20_raw_storage",
+        checks: &[
+            Has(r#""events":["#),
+            HasId("TransferEvent"),
+            HasId("AllowanceChangeEvent"),
+            Has(r#""name":"from","type":{"kind":"address"}"#),
+        ],
+    },
+    Spec {
+        contract: "token_issuer",
+        checks: &[
+            Throws("IssuerInit", "TokenError"),
+            Throws("IssuerInit", "TokenControlsError"),
+        ],
+    },
+    Spec {
+        contract: "token_pausable",
+        checks: &[
+            Throws("MetadataInit", "TokenError"),
+            HasId("RoleGrantedEvent"),
+        ],
+    },
+    Spec {
+        contract: "token_low_level",
+        checks: &[
+            Throws("FixtureInit", "TokenError"),
+            Throws("ThruputToken", "TokenError"),
+            Throws("ThruputTokenBalanceCleanup", "TokenError"),
+            Throws("ThruputTokenMint", "TokenError"),
+            HasId("TransferEvent"),
+            HasId("AllowanceChangeEvent"),
+            HasId("AllowanceDeleteEvent"),
+            HasId("MintEvent"),
+        ],
+    },
+    Spec {
+        contract: "token_raw_storage",
         checks: &[
             Has(r#""events":["#),
             HasId("TransferEvent"),
@@ -359,6 +397,22 @@ impl Check {
             Lacks(text) => ("lack", !spec.contains(text)),
             HasId(name) => ("contain", spec.contains(&id(name))),
             LacksId(name) => ("lack", !spec.contains(&id(name))),
+            Throws(interface, exception) => {
+                // Only inspect the throws list before this interface's methods.
+                // A sibling interface may declare the same exception.
+                let start = format!(r#""name":"{interface}","version":"#);
+                let found = spec
+                    .split_once(&start)
+                    .and_then(|(_, tail)| tail.split_once(r#","methods":"#))
+                    .is_some_and(|(header, _)| {
+                        header.contains(&id(exception))
+                    });
+                return if found {
+                    Ok(())
+                } else {
+                    Err(format!("expected {interface} to declare {exception}"))
+                };
+            }
             Matches(pattern) => {
                 let regex = Regex::new(pattern)
                     .map_err(|e| format!("bad pattern {pattern}: {e}"))?;
@@ -371,6 +425,7 @@ impl Check {
         let needle = match *self {
             HasId(name) | LacksId(name) => id(name),
             Has(text) | Lacks(text) | Matches(text) => text.to_string(),
+            Throws(..) => unreachable!(),
         };
         Err(format!("expected to {expect} {needle}"))
     }
@@ -378,6 +433,25 @@ impl Check {
 
 fn id(name: &str) -> String {
     format!(r#""declared":"{name}""#)
+}
+
+pub fn check_fixed_supply(artifacts: &std::path::Path) -> Result {
+    let spec = std::fs::read_to_string(artifacts.join("token.spec.json"))
+        .map_err(|e| {
+            Failure::new(format!("reading fixed-supply spec: {e}"))
+        })?;
+    for check in [
+        Has(r#""name":"ThruputToken""#),
+        Has(r#""name":"FixedSupplyInit""#),
+        Throws("FixedSupplyInit", "TokenError"),
+        HasId("MintEvent"),
+        Lacks(r#""name":"ThruputTokenMint""#),
+        Lacks(r#""name":"ThruputTokenMetadata""#),
+        Lacks(r#""name":"ThruputTokenBurn""#),
+    ] {
+        check.check(&spec).map_err(Failure::new)?;
+    }
+    Ok(())
 }
 
 /// Runs every check and reports all failures together.
@@ -458,6 +532,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn exceptions_are_scoped_to_the_interface() {
+        let spec = r#"[{"name":"First","version":"1","throws":[],"methods":[]},{"name":"Second","version":"1","throws":[{"declared":"E"}],"methods":[]}]"#;
+        assert!(Throws("First", "E").check(spec).is_err());
+        assert!(Throws("Second", "E").check(spec).is_ok());
     }
 
     #[test]
