@@ -19,6 +19,11 @@ type PaymentPreimage = <Payment as MintableType>::Preimage;
 type TransferAuthPreimage = <TransferAuth as MintableType>::Preimage;
 
 fn main() {
+    // The smallest and largest nonempty tuples supported by XDR.
+    fn assert_mintable<T: Mintable<Preimage = T>>(_: T) {}
+    assert_mintable((1,));
+    assert_mintable((1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16));
+
     let preimage = AuthTokenPreimage {
         consumer: ContractAddress::default(),
         data: PaymentPreimage {

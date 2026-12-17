@@ -167,6 +167,9 @@ impl_mintable_type_leaf!(
     crate::types::ContractEntrypointID,
 );
 
+#[cfg(feature = "alloc-api")]
+impl_mintable_type_leaf!(alloc::string::String);
+
 impl<const MAX: u32> MintableType for BytesM<MAX> {
     type Preimage = BytesM<MAX>;
 }
@@ -252,8 +255,6 @@ impl_mintable_leaf!(
     crate::types::ContractEntrypointID,
 );
 
-#[cfg(feature = "alloc-api")]
-impl_mintable_type_leaf!(alloc::string::String);
 #[cfg(feature = "alloc-api")]
 impl_mintable_leaf!(alloc::string::String);
 
