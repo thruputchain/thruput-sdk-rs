@@ -84,7 +84,7 @@ fn test_frame_result_success() {
     let output = InvocationFrameOutput::Return {
         return_buffer: return_data.clone().try_into().unwrap(),
     };
-    let result = FrameResult::new(output, None, Vec::new());
+    let result = FrameResult::new(output, None, Vec::new(), Vec::new());
 
     assert!(result.is_success());
     assert!(!result.is_abort());
@@ -99,7 +99,7 @@ fn test_frame_result_abort() {
     let output = InvocationFrameOutput::Abort {
         abort_buffer: abort_data.clone().try_into().unwrap(),
     };
-    let result = FrameResult::new(output, None, Vec::new());
+    let result = FrameResult::new(output, None, Vec::new(), Vec::new());
 
     assert!(result.is_abort());
     assert!(!result.is_success());
@@ -110,7 +110,7 @@ fn test_frame_result_abort() {
 #[test]
 fn test_frame_result_fault() {
     let output = InvocationFrameOutput::Fault;
-    let result = FrameResult::new(output, None, Vec::new());
+    let result = FrameResult::new(output, None, Vec::new(), Vec::new());
 
     assert!(result.is_fault());
     result.assert_fault();
@@ -120,7 +120,7 @@ fn test_frame_result_fault() {
 #[should_panic(expected = "expected success")]
 fn test_frame_result_assert_success_panics_on_fault() {
     let output = InvocationFrameOutput::Fault;
-    let result = FrameResult::new(output, None, Vec::new());
+    let result = FrameResult::new(output, None, Vec::new(), Vec::new());
     result.assert_success();
 }
 
@@ -131,7 +131,7 @@ fn test_frame_result_assert_abort_panics_on_success() {
     let output = InvocationFrameOutput::Return {
         return_buffer: return_data.try_into().unwrap(),
     };
-    let result = FrameResult::new(output, None, Vec::new());
+    let result = FrameResult::new(output, None, Vec::new(), Vec::new());
     result.assert_abort();
 }
 
@@ -141,7 +141,7 @@ fn test_transact_result_success() {
     let output = InvocationFrameOutput::Return {
         return_buffer: return_data.try_into().unwrap(),
     };
-    let frame = FrameResult::new(output, None, Vec::new());
+    let frame = FrameResult::new(output, None, Vec::new(), Vec::new());
     let result = TransactResult::new(frame, ExecResult::ExecResultOK);
     result.assert_success();
 }
@@ -152,7 +152,7 @@ fn test_transact_result_abort() {
     let output = InvocationFrameOutput::Abort {
         abort_buffer: abort_data.try_into().unwrap(),
     };
-    let frame = FrameResult::new(output, None, Vec::new());
+    let frame = FrameResult::new(output, None, Vec::new(), Vec::new());
     let result =
         TransactResult::new(frame, ExecResult::ExecResultTxRootFrameReverted);
     result.assert_abort();
@@ -164,7 +164,7 @@ fn test_transact_result_commit_failed() {
     let output = InvocationFrameOutput::Return {
         return_buffer: return_data.try_into().unwrap(),
     };
-    let frame = FrameResult::new(output, None, Vec::new());
+    let frame = FrameResult::new(output, None, Vec::new(), Vec::new());
     let result =
         TransactResult::new(frame, ExecResult::ExecResultTxDeterministicError);
     result.assert_commit_failed();
@@ -177,7 +177,7 @@ fn test_transact_result_assert_success_panics_on_abort() {
     let output = InvocationFrameOutput::Abort {
         abort_buffer: abort_data.try_into().unwrap(),
     };
-    let frame = FrameResult::new(output, None, Vec::new());
+    let frame = FrameResult::new(output, None, Vec::new(), Vec::new());
     let result =
         TransactResult::new(frame, ExecResult::ExecResultTxRootFrameReverted);
     result.assert_success();
@@ -1138,7 +1138,8 @@ fn test_assert_emitted_skips_unrelated_malformed_event() {
     let output = InvocationFrameOutput::Return {
         return_buffer: Vec::new().try_into().unwrap(),
     };
-    let result = FrameResult::new(output, None, vec![valid, malformed]);
+    let result =
+        FrameResult::new(output, None, vec![valid, malformed], Vec::new());
 
     result.assert_emitted::<TestValue>(&TEST_ADDR, |t| t.payload().0 == 20);
 }

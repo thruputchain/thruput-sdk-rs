@@ -474,12 +474,14 @@ impl MockInvocationFrame {
                 trace,
                 events,
                 outbound_messages,
-            ) => {
-                FrameResult::new(output.clone(), trace.clone(), events.clone())
-                    .with_outbound_messages(outbound_messages.clone())
-                    .with_fault_panic(self.fault_panic.clone())
-                    .with_rv32_stack_usage(self.rv32_stack_usage.clone())
-            }
+            ) => FrameResult::new(
+                output.clone(),
+                trace.clone(),
+                events.clone(),
+                outbound_messages.clone(),
+            )
+            .with_fault_panic(self.fault_panic.clone())
+            .with_rv32_stack_usage(self.rv32_stack_usage.clone()),
             _ => {
                 eprintln!(
                     "cannot get the result of a frame while it is not closed"
