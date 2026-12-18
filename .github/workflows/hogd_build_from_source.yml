@@ -59,10 +59,12 @@ jobs:
             ${{ github.workspace }}/.ccache
 
       # The hogd C++ source build drives Rust via corrosion, which requires the
-      # exact toolchain hogd pins (1.93.0). The Namespace profile only ships the
-      # SDK's own toolchains, so install it explicitly.
+      # exact toolchain hogd pins (`Rust_TOOLCHAIN` in hogd's CMakeLists.txt;
+      # 1.96.0 as of test-ffi-v0.46.1). The Namespace profile only ships the
+      # SDK's own toolchains, so install it explicitly. Update this pin when
+      # bumping the hogd tag in crates/thruput-sys/build.rs.
       - name: Install hogd's pinned Rust toolchain
-        run: rustup toolchain install 1.93.0 --profile minimal --no-self-update
+        run: rustup toolchain install 1.96.0 --profile minimal --no-self-update
 
       - name: Install clang
         run: |
