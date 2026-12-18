@@ -101,8 +101,8 @@ pub const SIZE_MAX: i32 = -1;
 pub const WINT_MIN: u32 = 0;
 pub const WINT_MAX: u32 = 4294967295;
 pub const TEST_FFI_VERSION_MAJOR: u32 = 0;
-pub const TEST_FFI_VERSION_MINOR: u32 = 45;
-pub const TEST_FFI_VERSION_PATCH: u32 = 2;
+pub const TEST_FFI_VERSION_MINOR: u32 = 46;
+pub const TEST_FFI_VERSION_PATCH: u32 = 1;
 pub type __u_char = ::std::os::raw::c_uchar;
 pub type __u_short = ::std::os::raw::c_ushort;
 pub type __u_int = ::std::os::raw::c_uint;
@@ -258,12 +258,13 @@ pub struct ForeignTracedInvokeResult {
     pub gas_consumed: u64,
     pub serialized_trace: FFIDataBuffer,
     pub serialized_events: FFIDataBuffer,
+    pub serialized_outbound_messages: FFIDataBuffer,
     pub ffi_error_code: TestFFIErrorCode,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
     ["Size of ForeignTracedInvokeResult"]
-        [::std::mem::size_of::<ForeignTracedInvokeResult>() - 64usize];
+        [::std::mem::size_of::<ForeignTracedInvokeResult>() - 80usize];
     ["Alignment of ForeignTracedInvokeResult"]
         [::std::mem::align_of::<ForeignTracedInvokeResult>() - 8usize];
     ["Offset of field: ForeignTracedInvokeResult::serialized_output"][::std::mem::offset_of!(
@@ -285,10 +286,11 @@ const _: () = {
         serialized_events
     )
         - 40usize];
+    ["Offset of field: ForeignTracedInvokeResult::serialized_outbound_messages"] [:: std :: mem :: offset_of ! (ForeignTracedInvokeResult , serialized_outbound_messages) - 56usize] ;
     ["Offset of field: ForeignTracedInvokeResult::ffi_error_code"][::std::mem::offset_of!(
         ForeignTracedInvokeResult,
         ffi_error_code
-    ) - 56usize];
+    ) - 72usize];
 };
 pub type ForeignEntryPoint = ::std::option::Option<
     unsafe extern "C" fn(

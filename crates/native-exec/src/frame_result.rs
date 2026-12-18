@@ -4,6 +4,7 @@ use thruput_event::{EmittedEvent, Event, TypedEvent};
 use thruput_exn::{Exn, RawExceptionRef};
 use thruput_trace::InvocationFrameTrace;
 use thruput_xdr::event::TxEmittedEvent;
+use thruput_xdr::outbound_queue::OutboundMessage;
 use thruput_xdr::transaction::InvocationFrameOutput;
 use thruput_xdr::types::ContractAddress;
 
@@ -36,42 +37,38 @@ fn describe_trace(trace: Option<&InvocationFrameTrace>) -> String {
 }
 
 /// Result of executing a single invocation frame.
-/// Wraps InvocationFrameOutput + optional trace + per-frame events.
+/// Wraps InvocationFrameOutput + optional trace + per-frame events and
+/// outbound messages.
 #[derive(Debug, Clone)]
 pub struct FrameResult {
     output: InvocationFrameOutput,
     trace: Option<InvocationFrameTrace>,
     events: Vec<TxEmittedEvent>,
+    outbound_messages: Vec<OutboundMessage>,
     fault_panic: Option<PanicRecord>,
     rv32_stack_usage: Vec<Rv32StackUsage>,
 }
 
 impl FrameResult {
-    /// Wrap a frame's output, optional trace, and emitted events.
+    /// Wrap a frame's output, optional trace, emitted events, inserted
+    /// outbound messages, the stack records of the rv32 calls made under it,
+    /// and the panic that faulted its body, if any.
     pub fn new(
         output: InvocationFrameOutput,
         trace: Option<InvocationFrameTrace>,
         events: Vec<TxEmittedEvent>,
+        outbound_messages: Vec<OutboundMessage>,
+        rv32_stack_usage: Vec<Rv32StackUsage>,
+        fault_panic: Option<PanicRecord>,
     ) -> Self {
         Self {
             output,
             trace,
             events,
-            fault_panic: None,
-            rv32_stack_usage: Vec::new(),
+            outbound_messages,
+            fault_panic,
+            rv32_stack_usage,
         }
-    }
-
-    /// Attach the rv32 stack records read as this frame closed.
-    ///
-    /// Crate-internal, like `with_fault_panic`: only the frame executor
-    /// knows which of the transaction's records are this frame's.
-    pub(crate) fn with_rv32_stack_usage(
-        mut self,
-        records: Vec<Rv32StackUsage>,
-    ) -> Self {
-        self.rv32_stack_usage = records;
-        self
     }
 
     /// The stack record of the most recent rv32 call made under this frame:
@@ -100,18 +97,6 @@ impl FrameResult {
         &self.rv32_stack_usage
     }
 
-    /// Attach the panic that faulted this frame.
-    ///
-    /// Crate-internal: the frame executor is the only thing that may set
-    /// this, which is what makes a record here always *this* frame's body.
-    pub(crate) fn with_fault_panic(
-        mut self,
-        panic: Option<PanicRecord>,
-    ) -> Self {
-        self.fault_panic = panic;
-        self
-    }
-
     /// The panic that faulted this frame's own body.
     ///
     /// `None` whenever there is nothing to report rather than nothing to
@@ -124,8 +109,8 @@ impl FrameResult {
     ///   `invoke_wrapper`, and reported an error code — nothing reaches this
     ///   side. It is still printed to stderr by the panic hook.
     ///
-    /// So a record here is always *this* frame's body panicking, never a
-    /// nested frame's.
+    /// So in a result the frame executor built, a record here is always
+    /// *this* frame's body panicking, never a nested frame's.
     pub fn fault_panic(&self) -> Option<&PanicRecord> {
         self.fault_panic.as_ref()
     }
@@ -384,6 +369,15 @@ impl FrameResult {
         );
         let typed = TypedEvent::<E>::new(&events[index]);
         check(&typed);
+    }
+
+    // -- Per-frame outbound messages --
+
+    /// The outbound messages this frame inserted (empty if the frame
+    /// reverted), one for each `OutboundQueueInsert` call, so an id inserted
+    /// twice appears twice.
+    pub fn outbound_messages(&self) -> &[OutboundMessage] {
+        &self.outbound_messages
     }
 
     /// Assert that exactly one event from `address` decodes as `E` (per

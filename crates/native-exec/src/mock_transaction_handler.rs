@@ -3,6 +3,7 @@ use crate::frame_result::FrameResult;
 use crate::invoke_error::InvokeError;
 use crate::rv32_stack_usage::Rv32StackUsage;
 use crate::test_environment::TestEnvironment;
+use crate::transaction_handler::decode_list;
 use core::ffi::c_void;
 use core::ops::Range;
 use std::cell::Cell;
@@ -14,6 +15,7 @@ use thruput_sys::ForeignTryCommitResult;
 use thruput_trace::InvocationFrameTrace;
 use thruput_xdr::auth_claim::AuthClaim;
 use thruput_xdr::event::TxEmittedEvent;
+use thruput_xdr::outbound_queue::OutboundMessage;
 use thruput_xdr::syscall_error::SyscallErrorCode;
 use thruput_xdr::transaction::InvocationFrameOutput;
 use thruput_xdr::types::SHA256Hash;
@@ -36,6 +38,7 @@ enum MockInvocationFrameState {
         InvocationFrameOutput,
         Option<InvocationFrameTrace>,
         Vec<TxEmittedEvent>,
+        Vec<OutboundMessage>,
     ),
 }
 
@@ -348,22 +351,15 @@ impl MockInvocationFrame {
         } else {
             None
         };
-        let events: Vec<TxEmittedEvent> = if let Some(events_data) =
-            handler_res.serialized_events.as_slice()
-        {
-            let decoded: xdr_common::VecM<TxEmittedEvent> =
-                xdrs::txs::decode(events_data).unwrap_or_else(|e| {
-                    panic!(
-                        "failed to decode frame events ({} bytes): {}",
-                        events_data.len(),
-                        e
-                    )
-                });
-            decoded.into()
-        } else {
-            Vec::new()
-        };
-        self.state = MockInvocationFrameState::Closed(output, trace, events);
+        self.state = MockInvocationFrameState::Closed(
+            output,
+            trace,
+            decode_list(&handler_res.serialized_events, "frame events"),
+            decode_list(
+                &handler_res.serialized_outbound_messages,
+                "frame outbound messages",
+            ),
+        );
         // This frame's rv32 stack records, read now, while the handler's
         // list ends with the calls made under this frame: the records
         // appended since it opened, less those under its child frames.
@@ -473,11 +469,19 @@ impl MockInvocationFrame {
     /// open.
     pub fn result(&mut self) -> FrameResult {
         let res = match &self.state {
-            MockInvocationFrameState::Closed(output, trace, events) => {
-                FrameResult::new(output.clone(), trace.clone(), events.clone())
-                    .with_fault_panic(self.fault_panic.clone())
-                    .with_rv32_stack_usage(self.rv32_stack_usage.clone())
-            }
+            MockInvocationFrameState::Closed(
+                output,
+                trace,
+                events,
+                outbound_messages,
+            ) => FrameResult::new(
+                output.clone(),
+                trace.clone(),
+                events.clone(),
+                outbound_messages.clone(),
+                self.rv32_stack_usage.clone(),
+                self.fault_panic.clone(),
+            ),
             _ => {
                 eprintln!(
                     "cannot get the result of a frame while it is not closed"
