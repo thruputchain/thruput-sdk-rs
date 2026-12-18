@@ -4,6 +4,7 @@ use thruput_event::{EmittedEvent, Event, TypedEvent};
 use thruput_exn::{Exn, RawExceptionRef};
 use thruput_trace::InvocationFrameTrace;
 use thruput_xdr::event::TxEmittedEvent;
+use thruput_xdr::outbound_queue::OutboundMessage;
 use thruput_xdr::transaction::InvocationFrameOutput;
 use thruput_xdr::types::ContractAddress;
 
@@ -36,27 +37,32 @@ fn describe_trace(trace: Option<&InvocationFrameTrace>) -> String {
 }
 
 /// Result of executing a single invocation frame.
-/// Wraps InvocationFrameOutput + optional trace + per-frame events.
+/// Wraps InvocationFrameOutput + optional trace + per-frame events and
+/// outbound messages.
 #[derive(Debug, Clone)]
 pub struct FrameResult {
     output: InvocationFrameOutput,
     trace: Option<InvocationFrameTrace>,
     events: Vec<TxEmittedEvent>,
+    outbound_messages: Vec<OutboundMessage>,
     fault_panic: Option<PanicRecord>,
     rv32_stack_usage: Vec<Rv32StackUsage>,
 }
 
 impl FrameResult {
-    /// Wrap a frame's output, optional trace, and emitted events.
+    /// Wrap a frame's output, optional trace, emitted events, and inserted
+    /// outbound messages.
     pub fn new(
         output: InvocationFrameOutput,
         trace: Option<InvocationFrameTrace>,
         events: Vec<TxEmittedEvent>,
+        outbound_messages: Vec<OutboundMessage>,
     ) -> Self {
         Self {
             output,
             trace,
             events,
+            outbound_messages,
             fault_panic: None,
             rv32_stack_usage: Vec::new(),
         }
@@ -384,6 +390,15 @@ impl FrameResult {
         );
         let typed = TypedEvent::<E>::new(&events[index]);
         check(&typed);
+    }
+
+    // -- Per-frame outbound messages --
+
+    /// The outbound messages this frame inserted (empty if the frame
+    /// reverted), one for each `OutboundQueueInsert` call, so an id inserted
+    /// twice appears twice.
+    pub fn outbound_messages(&self) -> &[OutboundMessage] {
+        &self.outbound_messages
     }
 
     /// Assert that exactly one event from `address` decodes as `E` (per

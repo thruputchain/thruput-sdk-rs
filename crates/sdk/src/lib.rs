@@ -182,6 +182,7 @@ pub mod crypto;
 pub mod event;
 pub mod exn;
 pub mod interface_table;
+pub mod outbound;
 pub mod signer;
 pub mod stats;
 pub mod time;
@@ -223,6 +224,7 @@ pub use log::*;
 // Explicit: a glob would republish #[doc(hidden)] mintable internals.
 pub use encoded::Encoded;
 pub use mintable::{AuthTokenPreimage, Mintable, MintableType};
+pub use outbound::*;
 pub use re_throw::*;
 pub use receive_auth_handles::*;
 pub use rt::*;

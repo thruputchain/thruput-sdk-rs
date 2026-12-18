@@ -4,6 +4,7 @@ use core::ffi::c_void;
 use std::rc::Rc;
 use thruput_trace::InvocationFrameTrace;
 use thruput_xdr::event::TxEmittedEvent;
+use thruput_xdr::outbound_queue::OutboundMessage;
 use thruput_xdr::transaction::InvocationFrameOutput;
 use thruput_xdr::transaction::SignedTransaction;
 use xdrs::txs;
@@ -33,6 +34,9 @@ pub struct RootInvokeResult {
     pub trace: Option<InvocationFrameTrace>,
     /// Events emitted by the transaction.
     pub events: Vec<TxEmittedEvent>,
+    /// Outbound messages the transaction inserted, one for each
+    /// `OutboundQueueInsert` call, so an id inserted twice appears twice.
+    pub outbound_messages: Vec<OutboundMessage>,
     /// The stack records of the rv32 invocations the transaction ran, in
     /// the order they finished: a callee's before its caller's. When the
     /// root invocation targets an rv32 contract its own record is the last;
@@ -126,27 +130,15 @@ impl TransactionHandler {
                 .unwrap_or_else(|e| panic!("failed to decode output: {}", e))
         });
 
-        let events: Vec<TxEmittedEvent> = if let Some(events_data) =
-            foreign_result.serialized_events.as_slice()
-        {
-            let decoded: xdr_common::VecM<TxEmittedEvent> =
-                txs::decode(events_data).unwrap_or_else(|e| {
-                    panic!(
-                        "failed to decode events ({} bytes): {}",
-                        events_data.len(),
-                        e
-                    )
-                });
-            decoded.into()
-        } else {
-            Vec::new()
-        };
-
         RootInvokeResult {
             output: output.unwrap(),
             gas_consumed: foreign_result.gas_consumed,
             trace,
-            events,
+            events: decode_list(&foreign_result.serialized_events, "events"),
+            outbound_messages: decode_list(
+                &foreign_result.serialized_outbound_messages,
+                "outbound messages",
+            ),
             // Every record on the handler is this transaction's: the
             // handler is opened for the one transaction, and the root
             // invocation is the only thing that runs on it.
@@ -249,4 +241,22 @@ impl Drop for TransactionHandler {
             ));
         }
     }
+}
+
+/// Decodes a list the test FFI library returned as XDR, such as a frame's
+/// events. The library returns an empty list as an empty buffer.
+pub(crate) fn decode_list<T>(
+    buffer: &thruput_sys::FFIDataBuffer,
+    what: &str,
+) -> Vec<T>
+where
+    xdr_common::VecM<T>: xdrs::ReadXDROwned + Into<Vec<T>>,
+{
+    let Some(data) = buffer.as_slice() else {
+        return Vec::new();
+    };
+    let decoded: xdr_common::VecM<T> = txs::decode(data).unwrap_or_else(|e| {
+        panic!("failed to decode {what} ({} bytes): {e}", data.len())
+    });
+    decoded.into()
 }
