@@ -50,13 +50,15 @@ pub struct FrameResult {
 }
 
 impl FrameResult {
-    /// Wrap a frame's output, optional trace, emitted events, and inserted
-    /// outbound messages.
+    /// Wrap a frame's output, optional trace, emitted events, inserted
+    /// outbound messages, and the stack records of the rv32 calls made under
+    /// it.
     pub fn new(
         output: InvocationFrameOutput,
         trace: Option<InvocationFrameTrace>,
         events: Vec<TxEmittedEvent>,
         outbound_messages: Vec<OutboundMessage>,
+        rv32_stack_usage: Vec<Rv32StackUsage>,
     ) -> Self {
         Self {
             output,
@@ -64,20 +66,8 @@ impl FrameResult {
             events,
             outbound_messages,
             fault_panic: None,
-            rv32_stack_usage: Vec::new(),
+            rv32_stack_usage,
         }
-    }
-
-    /// Attach the rv32 stack records read as this frame closed.
-    ///
-    /// Crate-internal, like `with_fault_panic`: only the frame executor
-    /// knows which of the transaction's records are this frame's.
-    pub(crate) fn with_rv32_stack_usage(
-        mut self,
-        records: Vec<Rv32StackUsage>,
-    ) -> Self {
-        self.rv32_stack_usage = records;
-        self
     }
 
     /// The stack record of the most recent rv32 call made under this frame:
