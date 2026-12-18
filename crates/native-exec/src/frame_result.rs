@@ -51,21 +51,22 @@ pub struct FrameResult {
 
 impl FrameResult {
     /// Wrap a frame's output, optional trace, emitted events, inserted
-    /// outbound messages, and the stack records of the rv32 calls made under
-    /// it.
+    /// outbound messages, the stack records of the rv32 calls made under it,
+    /// and the panic that faulted its body, if any.
     pub fn new(
         output: InvocationFrameOutput,
         trace: Option<InvocationFrameTrace>,
         events: Vec<TxEmittedEvent>,
         outbound_messages: Vec<OutboundMessage>,
         rv32_stack_usage: Vec<Rv32StackUsage>,
+        fault_panic: Option<PanicRecord>,
     ) -> Self {
         Self {
             output,
             trace,
             events,
             outbound_messages,
-            fault_panic: None,
+            fault_panic,
             rv32_stack_usage,
         }
     }
@@ -96,18 +97,6 @@ impl FrameResult {
         &self.rv32_stack_usage
     }
 
-    /// Attach the panic that faulted this frame.
-    ///
-    /// Crate-internal: the frame executor is the only thing that may set
-    /// this, which is what makes a record here always *this* frame's body.
-    pub(crate) fn with_fault_panic(
-        mut self,
-        panic: Option<PanicRecord>,
-    ) -> Self {
-        self.fault_panic = panic;
-        self
-    }
-
     /// The panic that faulted this frame's own body.
     ///
     /// `None` whenever there is nothing to report rather than nothing to
@@ -120,8 +109,8 @@ impl FrameResult {
     ///   `invoke_wrapper`, and reported an error code — nothing reaches this
     ///   side. It is still printed to stderr by the panic hook.
     ///
-    /// So a record here is always *this* frame's body panicking, never a
-    /// nested frame's.
+    /// So in a result the frame executor built, a record here is always
+    /// *this* frame's body panicking, never a nested frame's.
     pub fn fault_panic(&self) -> Option<&PanicRecord> {
         self.fault_panic.as_ref()
     }
