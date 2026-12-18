@@ -1,6 +1,6 @@
 [package]
 name = "thruput-token-controls-if"
-version = "0.1.85-rc.2"
+version = "0.1.85-rc.3"
 edition.workspace = true
 publish.workspace = true
 exclude.workspace = true
@@ -17,14 +17,14 @@ entrypoints = []
 dev = ["thruput-sdk/dev", "dep:thiserror", "thruput-token-if/dev"]
 
 [dependencies]
-thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.2" }
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.3" }
 thruput-token-if.workspace = true
 thruput-token-metadata-if.workspace = true
 heapless.workspace = true
 thiserror = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "riscv32"))'.dependencies]
-thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.2", features = ["std"] }
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.3", features = ["std"] }
 
 [lib]
 doctest = false

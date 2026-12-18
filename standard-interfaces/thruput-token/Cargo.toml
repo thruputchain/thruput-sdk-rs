@@ -1,6 +1,6 @@
 [package]
 name = "thruput-token-if"
-version = "0.1.85-rc.2"
+version = "0.1.85-rc.3"
 edition.workspace = true
 publish.workspace = true
 exclude.workspace = true
@@ -23,7 +23,7 @@ dev = ["thruput-sdk/dev", "dep:thiserror"]
 [dependencies]
 thruput-interface-discovery-if = { workspace = true, optional = true }
 thruput-token-metadata-if = { workspace = true, optional = true }
-thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.2" }
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.3" }
 thiserror = { workspace = true, optional = true }
 thruput-xdr = { workspace = true }
 
@@ -31,7 +31,7 @@ thruput-xdr = { workspace = true }
 thruput-token-if = { path = ".", features = ["dev"] }
 
 [target.'cfg(not(target_arch = "riscv32"))'.dependencies]
-thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.2", features = ["std"] }
+thruput-sdk = { path = "../../crates/sdk", version = "0.68.0-rc.3", features = ["std"] }
 
 [lib]
 crate-type = ["rlib"]
