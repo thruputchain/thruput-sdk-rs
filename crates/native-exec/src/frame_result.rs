@@ -50,22 +50,29 @@ pub struct FrameResult {
 }
 
 impl FrameResult {
-    /// Wrap a frame's output, optional trace, emitted events, and inserted
-    /// outbound messages.
+    /// Wrap a frame's output, optional trace, and emitted events.
     pub fn new(
         output: InvocationFrameOutput,
         trace: Option<InvocationFrameTrace>,
         events: Vec<TxEmittedEvent>,
-        outbound_messages: Vec<OutboundMessage>,
     ) -> Self {
         Self {
             output,
             trace,
             events,
-            outbound_messages,
+            outbound_messages: Vec::new(),
             fault_panic: None,
             rv32_stack_usage: Vec::new(),
         }
+    }
+
+    /// Attach the outbound messages this frame inserted.
+    pub(crate) fn with_outbound_messages(
+        mut self,
+        outbound_messages: Vec<OutboundMessage>,
+    ) -> Self {
+        self.outbound_messages = outbound_messages;
+        self
     }
 
     /// Attach the rv32 stack records read as this frame closed.
