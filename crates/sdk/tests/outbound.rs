@@ -1,12 +1,9 @@
-//! Outbound messages, inserted against the real host.
+//! Outbound messages, inserted with the raw syscall against the real host.
 
-use thruput_sdk::exn::LibraryExn;
-use thruput_sdk::sys::{SyscallErrorCode, SyscallNo};
-use thruput_sdk::{
-    ContractAddress, Named, OutboundMessage, OutboundMessageId,
-    TestEnvironment, insert_outbound_message,
-};
+use thruput_sdk::sys::{self, SyscallErrorCode};
+use thruput_sdk::{ContractAddress, Named, TestEnvironment};
 use thruput_xdr::network_config::ConfigParam;
+use thruput_xdr::outbound_queue::{OutboundMessage, OutboundMessageId};
 
 #[test]
 fn frame_result_holds_each_insert() {
@@ -17,9 +14,9 @@ fn frame_result_holds_each_insert() {
 
     let result = env.transact(|tx| {
         tx.call(&sender).run(move || {
-            insert_outbound_message(&first);
-            insert_outbound_message(&second);
-            insert_outbound_message(&first);
+            sys::raw_OutboundQueueInsert(&first).unwrap();
+            sys::raw_OutboundQueueInsert(&second).unwrap();
+            sys::raw_OutboundQueueInsert(&first).unwrap();
         })
     });
 
@@ -30,7 +27,7 @@ fn frame_result_holds_each_insert() {
 }
 
 #[test]
-fn insert_over_the_limit_throws() {
+fn insert_over_the_limit_fails() {
     let env = TestEnvironment::builder()
         .no_cost()
         .with_config_param(
@@ -39,24 +36,30 @@ fn insert_over_the_limit_throws() {
             },
         )
         .build();
+    let sender = ContractAddress::named("outbound_over_limit");
+    let first = OutboundMessageId::new([1; 32]);
 
     let result = env.transact(|tx| {
-        tx.call(&ContractAddress::named("outbound_over_limit"))
-            .run(|| {
-                insert_outbound_message(&OutboundMessageId::new([1; 32]));
-                insert_outbound_message(&OutboundMessageId::new([2; 32]));
-            })
+        tx.call(&sender).run(move || {
+            sys::raw_OutboundQueueInsert(&first).unwrap();
+            let err =
+                sys::raw_OutboundQueueInsert(&OutboundMessageId::new([2; 32]))
+                    .unwrap_err();
+            assert!(
+                err.is_code(
+                    SyscallErrorCode::kSyscallErrorCodeInvalidSyscallInput
+                ),
+                "unexpected error {err:?}"
+            );
+        })
     });
 
-    match result.assert_abort_as::<LibraryExn>() {
-        LibraryExn::Syscall(e)
-            if e.is(
-                SyscallNo::kOutboundQueueInsert,
-                SyscallErrorCode::kSyscallErrorCodeInvalidSyscallInput,
-            ) => {}
-        other => {
-            panic!("expected the insert's syscall exception, got {other:?}")
-        }
-    }
-    assert!(result.frame().outbound_messages().is_empty());
+    result.assert_success();
+    assert_eq!(
+        result.frame().outbound_messages(),
+        [OutboundMessage {
+            sender,
+            message_id: first
+        }]
+    );
 }
