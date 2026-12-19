@@ -138,10 +138,9 @@ fn i256_roundtrips_through_rv32_entrypoint_and_storage() {
 /// the contract's own doc comment cites as its reason for calling
 /// `wrapping_neg` covered only on the host, by `crates/u256/tests/signed.rs`.
 ///
-/// The guest is where it counts. Contract profiles build with
+/// The guest is where it counts. A contract profile may build with
 /// `overflow-checks` off while the native harness builds with them on, so
-/// wrapping is what a deployed contract actually gets and the host cannot
-/// observe it. `MIN` is also the extreme case for the ABI: `0x8000...0000`
+/// the guest is where a deployed contract's negation is observed. `MIN` is also the extreme case for the ABI: `0x8000...0000`
 /// is its own two's complement, all 32 bytes of it.
 ///
 /// What this pins, exactly: that `MIN` survives the calldata decode, the

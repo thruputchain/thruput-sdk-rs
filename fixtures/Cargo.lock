@@ -611,6 +611,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "int_conversion"
+version = "0.4.0"
+dependencies = [
+ "int_conversion",
+ "thruput-sdk",
+]
+
+[[package]]
 name = "int_division"
 version = "0.4.0"
 dependencies = [

@@ -95,6 +95,7 @@ members = [
     "missing_contract_macro",
     "unknown_method",
     "custom_allocator",
+    "int_conversion",
     "int_division",
     "mem_intrinsics",
     "logging_if",
