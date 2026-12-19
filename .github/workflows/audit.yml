@@ -16,7 +16,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: thruputchain/actions/.github/workflows/rust-audit.yml@334358a82e2460e601b6e2734b7f42dc55dbe482
+    uses: thruputchain/actions/.github/workflows/rust-audit.yml@03853c0d1d77375688e5a243392545c8e3f2a6a4
     with:
       runs-on: namespace-profile-hogd-linux-2604
       manifest-paths: >-

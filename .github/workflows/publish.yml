@@ -134,7 +134,7 @@ jobs:
       # integration_test/contracts submodule, the workspace has no git
       # dependencies, and tag pushes go over HTTPS with the job token.
       - name: Checkout
-        uses: namespacelabs/nscloud-checkout-action@def520b6c21233362f09c9ceda4352c51cceca26 # v8
+        uses: namespacelabs/nscloud-checkout-action@c79409f8642d7fca9c1169a97f84d7ada5de1f9e # v9.0.2
         with:
           # Full history and tags: the release checks read the tags, and
           # check out an interface crate's tagged commit to compare it with
@@ -147,7 +147,7 @@ jobs:
       # *sources* (read-mostly, few large files) plus the one-shot FFI download.
       # Mirrors ci.yml.
       - name: Configure Namespace Cache
-        uses: namespacelabs/nscloud-cache-action@c5f8dab7560444c4bf8dbc64f1b203431873c547 # v1.6.1
+        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
         with:
           path: |
             ~/.cargo/registry
@@ -190,7 +190,7 @@ jobs:
           exit "$status"
 
       - name: Publish dry run
-        uses: thruputchain/actions/cargo-publish-dry-run@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-publish-dry-run@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           registry-name: crates-io
           packages: ${{ env.PRIMARY_PACKAGES }} ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
@@ -250,7 +250,7 @@ jobs:
         run: rm -rf vendor
 
       - name: Publish dry run (standard interfaces)
-        uses: thruputchain/actions/cargo-publish-dry-run@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-publish-dry-run@03853c0d1d77375688e5a243392545c8e3f2a6a4
         env:
           # The workspace no longer carries rv32 target rustflags (the single
           # rv32 config lives in fixtures/.cargo/config.toml).
@@ -312,7 +312,7 @@ jobs:
       # HEAD: a new commit needs a workspace version bump.
       - name: Check workspace release
         id: check-workspace
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: ${{ env.PRIMARY_PACKAGES }} ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
@@ -327,7 +327,7 @@ jobs:
       # tagged commit, or delete the stale tag).
       - name: Check thruput-token-if release
         id: check-token-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-token-if
@@ -337,7 +337,7 @@ jobs:
 
       - name: Check thruput-token-metadata-if release
         id: check-token-metadata-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-token-metadata-if
@@ -347,7 +347,7 @@ jobs:
 
       - name: Check thruput-token-controls-if release
         id: check-token-controls-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-token-controls-if
@@ -357,7 +357,7 @@ jobs:
 
       - name: Check thruput-token-pausable-if release
         id: check-token-pausable-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-token-pausable-if
@@ -367,7 +367,7 @@ jobs:
 
       - name: Check thruput-token-permit-if release
         id: check-token-permit-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-token-permit-if
@@ -377,7 +377,7 @@ jobs:
 
       - name: Check thruput-interface-discovery-if release
         id: check-interface_discovery-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-interface-discovery-if
@@ -387,7 +387,7 @@ jobs:
 
       - name: Check thruput-nft-if release
         id: check-nft-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-nft-if
@@ -397,7 +397,7 @@ jobs:
 
       - name: Check thruput-erc20-if release
         id: check-erc20-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc20-if
@@ -407,7 +407,7 @@ jobs:
 
       - name: Check thruput-erc20-metadata-if release
         id: check-erc20-metadata-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc20-metadata-if
@@ -417,7 +417,7 @@ jobs:
 
       - name: Check thruput-erc20-controls-if release
         id: check-erc20-controls-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc20-controls-if
@@ -427,7 +427,7 @@ jobs:
 
       - name: Check thruput-erc20-pausable-if release
         id: check-erc20-pausable-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc20-pausable-if
@@ -437,7 +437,7 @@ jobs:
 
       - name: Check thruput-signed-op-if release
         id: check-signed-op-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-signed-op-if
@@ -447,7 +447,7 @@ jobs:
 
       - name: Check thruput-signed-op release
         id: check-signed-op
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-signed-op
@@ -457,7 +457,7 @@ jobs:
 
       - name: Check thruput-erc20-permit-if release
         id: check-erc20-permit-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc20-permit-if
@@ -467,7 +467,7 @@ jobs:
 
       - name: Check thruput-erc165-if release
         id: check-erc165-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc165-if
@@ -477,7 +477,7 @@ jobs:
 
       - name: Check thruput-erc721-if release
         id: check-erc721-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-erc721-if
@@ -487,7 +487,7 @@ jobs:
 
       - name: Check thruput-sep41 release
         id: check-sep41
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-sep41
@@ -497,7 +497,7 @@ jobs:
 
       - name: Check thruput-access-control-if release
         id: check-access-control-if
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-access-control-if
@@ -507,7 +507,7 @@ jobs:
 
       - name: Check thruput-access-control release
         id: check-access-control
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: check
           packages: thruput-access-control
@@ -520,7 +520,7 @@ jobs:
       - name: Tag workspace release
         if: ${{ inputs.dry_run == false && steps.check-workspace.outputs.release == 'true' }}
         id: tag-workspace
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: ${{ env.PRIMARY_PACKAGES }} ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
           github-token: ${{ github.token }}
@@ -528,7 +528,7 @@ jobs:
       - name: Tag thruput-token-if
         if: ${{ inputs.dry_run == false && steps.check-token-if.outputs.release == 'true' }}
         id: tag-token-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-token-if
           tag-prefix: 'thruput-token-if-v'
@@ -537,7 +537,7 @@ jobs:
       - name: Tag thruput-token-metadata-if
         if: ${{ inputs.dry_run == false && steps.check-token-metadata-if.outputs.release == 'true' }}
         id: tag-token-metadata-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-token-metadata-if
           tag-prefix: 'thruput-token-metadata-if-v'
@@ -546,7 +546,7 @@ jobs:
       - name: Tag thruput-token-controls-if
         if: ${{ inputs.dry_run == false && steps.check-token-controls-if.outputs.release == 'true' }}
         id: tag-token-controls-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-token-controls-if
           tag-prefix: 'thruput-token-controls-if-v'
@@ -555,7 +555,7 @@ jobs:
       - name: Tag thruput-token-pausable-if
         if: ${{ inputs.dry_run == false && steps.check-token-pausable-if.outputs.release == 'true' }}
         id: tag-token-pausable-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-token-pausable-if
           tag-prefix: 'thruput-token-pausable-if-v'
@@ -564,7 +564,7 @@ jobs:
       - name: Tag thruput-token-permit-if
         if: ${{ inputs.dry_run == false && steps.check-token-permit-if.outputs.release == 'true' }}
         id: tag-token-permit-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-token-permit-if
           tag-prefix: 'thruput-token-permit-if-v'
@@ -573,7 +573,7 @@ jobs:
       - name: Tag thruput-interface-discovery-if
         if: ${{ inputs.dry_run == false && steps.check-interface_discovery-if.outputs.release == 'true' }}
         id: tag-interface_discovery-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-interface-discovery-if
           tag-prefix: 'thruput-interface-discovery-if-v'
@@ -582,7 +582,7 @@ jobs:
       - name: Tag thruput-nft-if
         if: ${{ inputs.dry_run == false && steps.check-nft-if.outputs.release == 'true' }}
         id: tag-nft-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-nft-if
           tag-prefix: 'thruput-nft-if-v'
@@ -591,7 +591,7 @@ jobs:
       - name: Tag thruput-erc20-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-if.outputs.release == 'true' }}
         id: tag-erc20-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc20-if
           tag-prefix: 'thruput-erc20-if-v'
@@ -600,7 +600,7 @@ jobs:
       - name: Tag thruput-erc20-metadata-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-metadata-if.outputs.release == 'true' }}
         id: tag-erc20-metadata-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc20-metadata-if
           tag-prefix: 'thruput-erc20-metadata-if-v'
@@ -609,7 +609,7 @@ jobs:
       - name: Tag thruput-erc20-controls-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-controls-if.outputs.release == 'true' }}
         id: tag-erc20-controls-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc20-controls-if
           tag-prefix: 'thruput-erc20-controls-if-v'
@@ -618,7 +618,7 @@ jobs:
       - name: Tag thruput-erc20-pausable-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-pausable-if.outputs.release == 'true' }}
         id: tag-erc20-pausable-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc20-pausable-if
           tag-prefix: 'thruput-erc20-pausable-if-v'
@@ -627,7 +627,7 @@ jobs:
       - name: Tag thruput-signed-op-if
         if: ${{ inputs.dry_run == false && steps.check-signed-op-if.outputs.release == 'true' }}
         id: tag-signed-op-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-signed-op-if
           tag-prefix: 'thruput-signed-op-if-v'
@@ -636,7 +636,7 @@ jobs:
       - name: Tag thruput-signed-op
         if: ${{ inputs.dry_run == false && steps.check-signed-op.outputs.release == 'true' }}
         id: tag-signed-op
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-signed-op
           tag-prefix: 'thruput-signed-op-v'
@@ -645,7 +645,7 @@ jobs:
       - name: Tag thruput-erc20-permit-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-permit-if.outputs.release == 'true' }}
         id: tag-erc20-permit-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc20-permit-if
           tag-prefix: 'thruput-erc20-permit-if-v'
@@ -654,7 +654,7 @@ jobs:
       - name: Tag thruput-erc165-if
         if: ${{ inputs.dry_run == false && steps.check-erc165-if.outputs.release == 'true' }}
         id: tag-erc165-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc165-if
           tag-prefix: 'thruput-erc165-if-v'
@@ -663,7 +663,7 @@ jobs:
       - name: Tag thruput-erc721-if
         if: ${{ inputs.dry_run == false && steps.check-erc721-if.outputs.release == 'true' }}
         id: tag-erc721-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-erc721-if
           tag-prefix: 'thruput-erc721-if-v'
@@ -672,7 +672,7 @@ jobs:
       - name: Tag thruput-sep41
         if: ${{ inputs.dry_run == false && steps.check-sep41.outputs.release == 'true' }}
         id: tag-sep41
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-sep41
           tag-prefix: 'thruput-sep41-v'
@@ -681,7 +681,7 @@ jobs:
       - name: Tag thruput-access-control-if
         if: ${{ inputs.dry_run == false && steps.check-access-control-if.outputs.release == 'true' }}
         id: tag-access-control-if
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-access-control-if
           tag-prefix: 'thruput-access-control-if-v'
@@ -690,7 +690,7 @@ jobs:
       - name: Tag thruput-access-control
         if: ${{ inputs.dry_run == false && steps.check-access-control.outputs.release == 'true' }}
         id: tag-access-control
-        uses: thruputchain/actions/cargo-release-tag@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/cargo-release-tag@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           packages: thruput-access-control
           tag-prefix: 'thruput-access-control-v'
@@ -702,7 +702,7 @@ jobs:
       # interface versions must already be published.
       - name: Publish
         if: ${{ inputs.dry_run == false && steps.check-workspace.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: ${{ env.PRIMARY_PACKAGES }}
@@ -717,7 +717,7 @@ jobs:
 
       - name: Publish thruput-interface-discovery-if
         if: ${{ inputs.dry_run == false && steps.check-interface_discovery-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-interface-discovery-if
@@ -729,7 +729,7 @@ jobs:
 
       - name: Publish thruput-token-metadata-if
         if: ${{ inputs.dry_run == false && steps.check-token-metadata-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-token-metadata-if
@@ -741,7 +741,7 @@ jobs:
 
       - name: Publish thruput-token-if
         if: ${{ inputs.dry_run == false && steps.check-token-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-token-if
@@ -753,7 +753,7 @@ jobs:
 
       - name: Publish thruput-token-controls-if
         if: ${{ inputs.dry_run == false && steps.check-token-controls-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-token-controls-if
@@ -765,7 +765,7 @@ jobs:
 
       - name: Publish thruput-token-pausable-if
         if: ${{ inputs.dry_run == false && steps.check-token-pausable-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-token-pausable-if
@@ -777,7 +777,7 @@ jobs:
 
       - name: Publish thruput-token-permit-if
         if: ${{ inputs.dry_run == false && steps.check-token-permit-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-token-permit-if
@@ -789,7 +789,7 @@ jobs:
 
       - name: Publish thruput-nft-if
         if: ${{ inputs.dry_run == false && steps.check-nft-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-nft-if
@@ -801,7 +801,7 @@ jobs:
 
       - name: Publish thruput-erc20-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc20-if
@@ -813,7 +813,7 @@ jobs:
 
       - name: Publish thruput-erc20-metadata-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-metadata-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc20-metadata-if
@@ -825,7 +825,7 @@ jobs:
 
       - name: Publish thruput-erc20-controls-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-controls-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc20-controls-if
@@ -837,7 +837,7 @@ jobs:
 
       - name: Publish thruput-erc20-pausable-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-pausable-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc20-pausable-if
@@ -849,7 +849,7 @@ jobs:
 
       - name: Publish thruput-signed-op-if
         if: ${{ inputs.dry_run == false && steps.check-signed-op-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-signed-op-if
@@ -862,7 +862,7 @@ jobs:
       # After thruput-signed-op-if: the component exact-pins it.
       - name: Publish thruput-signed-op
         if: ${{ inputs.dry_run == false && steps.check-signed-op.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-signed-op
@@ -875,7 +875,7 @@ jobs:
       # After thruput-erc20-if: this crate exact-pins it.
       - name: Publish thruput-erc20-permit-if
         if: ${{ inputs.dry_run == false && steps.check-erc20-permit-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc20-permit-if
@@ -887,7 +887,7 @@ jobs:
 
       - name: Publish thruput-erc165-if
         if: ${{ inputs.dry_run == false && steps.check-erc165-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc165-if
@@ -899,7 +899,7 @@ jobs:
 
       - name: Publish thruput-erc721-if
         if: ${{ inputs.dry_run == false && steps.check-erc721-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-erc721-if
@@ -913,7 +913,7 @@ jobs:
       # this component exact-pins all four.
       - name: Publish thruput-sep41
         if: ${{ inputs.dry_run == false && steps.check-sep41.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-sep41
@@ -925,7 +925,7 @@ jobs:
 
       - name: Publish thruput-access-control-if
         if: ${{ inputs.dry_run == false && steps.check-access-control-if.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-access-control-if
@@ -938,7 +938,7 @@ jobs:
       # After thruput-access-control-if: the component exact-pins it.
       - name: Publish thruput-access-control
         if: ${{ inputs.dry_run == false && steps.check-access-control.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: thruput-access-control
@@ -950,7 +950,7 @@ jobs:
 
       - name: Publish interface-dependent crates
         if: ${{ inputs.dry_run == false && steps.check-workspace.outputs.release == 'true' }}
-        uses: thruputchain/actions/crates-io-publish@334358a82e2460e601b6e2734b7f42dc55dbe482
+        uses: thruputchain/actions/crates-io-publish@03853c0d1d77375688e5a243392545c8e3f2a6a4
         with:
           mode: publish
           packages: ${{ env.INTERFACE_DEPENDENT_PACKAGES }}
