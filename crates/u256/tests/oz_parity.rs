@@ -352,6 +352,22 @@ fn safe_cast_table_has_no_holes() {
     assert!(i16::try_from(I256::from(-32_769)).is_err());
     assert_eq!(i128::try_from(I256::from(i128::MIN)), Ok(i128::MIN));
 
+    // Unsigned 256-bit to signed, at each width's `MAX`: an `i128` amount
+    // computed through a `U256` intermediate.
+    assert_eq!(i8::try_from(U256::from(127)), Ok(127i8));
+    assert!(i8::try_from(U256::from(128)).is_err());
+    assert_eq!(i16::try_from(U256::from(32_767)), Ok(32_767i16));
+    assert!(i16::try_from(U256::from(32_768)).is_err());
+    assert_eq!(i32::try_from(U256::from(i32::MAX as u128)), Ok(i32::MAX));
+    assert!(i32::try_from(U256::from(1u128 << 31)).is_err());
+    assert_eq!(i64::try_from(U256::from(i64::MAX as u128)), Ok(i64::MAX));
+    assert!(i64::try_from(U256::from(1u128 << 63)).is_err());
+    assert_eq!(i128::try_from(U256::ZERO), Ok(0i128));
+    assert_eq!(i128::try_from(U256::from(i128::MAX as u128)), Ok(i128::MAX));
+    assert!(i128::try_from(U256::from(1u128 << 127)).is_err());
+    assert!(i128::try_from(U256::from(u128::MAX) + U256::ONE).is_err());
+    assert!(i128::try_from(U256::MAX).is_err());
+
     // Signed to unsigned refuses anything negative, at every width.
     assert!(u8::try_from(I256::MINUS_ONE).is_err());
     assert!(u16::try_from(I256::MINUS_ONE).is_err());
