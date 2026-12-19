@@ -63,7 +63,7 @@ host-side test build enables `dev`.
   enabling `std` for a `riscv32` build is a hard compile error, as is omitting
   it for a native build.
 - **`dev`** — implies `std`. The native mock executor and everything that
-  hangs off it: [`TestEnvironment`], [`client_test`], [`test_rv32()`],
+  hangs off it: [`TestEnvironment`], [`client_test`],
   [`declare_mock_contract!`], and the storage-cost helpers. A contract crate
   forwards this from its own `dev` feature. It is the only feature that pulls
   `thruput-native-exec`, and through it the hogd FFI library, into the
@@ -723,13 +723,13 @@ exceptions it declares. Types reach the spec through
 
 # Testing
 
-Three testing lanes, all behind feature `dev`:
+Two testing lanes, both behind feature `dev`:
 
 - [`client_test`]: simplest path for exercising a generated client against a
   mock registration
 - [`TestEnvironment`](crate::TestEnvironment): direct control over environment,
-  blocks, deployment, and multi-contract scenarios
-- [`test_rv32()`]: run a built rv32 contract artifact in the test harness
+  blocks, deployment, and multi-contract scenarios. Load a built rv32 artifact
+  with [`load_rv32_contract()`] and deploy it here to test real guest code.
 
 When a test needs one transaction to see another's committed changes, call
 [`TestEnvironment::advance_block`] between them. Transactions in the same block
@@ -790,4 +790,3 @@ Advanced helpers are available when you need lower-level control:
 - [`contract_test!`]
 - [`into_root_call_result()`]
 - [`load_rv32_contract()`]
-- [`test_rv32()`]
