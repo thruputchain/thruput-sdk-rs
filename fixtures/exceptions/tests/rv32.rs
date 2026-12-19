@@ -63,3 +63,25 @@ fn rv32_panic() {
     })
     .assert_success();
 }
+
+/// `test_rv32` runs its body as the root of a signed transaction, which no
+/// other test here does, so CI catches a transaction the host would refuse.
+#[derive(Clone)]
+struct ExceptionsTest;
+
+impl ContractTest for ExceptionsTest {
+    type Client = exceptions::Client;
+
+    fn run(
+        &self,
+        code: &ContractHash<exceptions::Client>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        exceptions_test(code);
+        Ok(())
+    }
+}
+
+#[test]
+fn rv32_test_rv32() {
+    thruput_sdk::test_rv32(RV32_PATH, ExceptionsTest);
+}
