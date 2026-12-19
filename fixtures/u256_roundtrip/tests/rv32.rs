@@ -140,8 +140,10 @@ fn i256_roundtrips_through_rv32_entrypoint_and_storage() {
 ///
 /// The guest is where it counts. A contract profile may build with
 /// `overflow-checks` off while the native harness builds with them on, so
-/// the guest is where a deployed contract's negation is observed. `MIN` is also the extreme case for the ABI: `0x8000...0000`
-/// is its own two's complement, all 32 bytes of it.
+/// the guest is where a deployed contract's negation is observed.
+///
+/// `MIN` is also the extreme case for the ABI: `0x8000...0000` is its own
+/// two's complement, all 32 bytes of it.
 ///
 /// What this pins, exactly: that `MIN` survives the calldata decode, the
 /// guest-side negation, the typed return, and the storage round trip as that

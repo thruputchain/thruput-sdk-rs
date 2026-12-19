@@ -41,7 +41,7 @@ pub use thruput_contract_spec as __contract_spec;
 /// the operators wrap when `overflow-checks` is off (as in a contract profile
 /// that disables it) and panic when it is on. The native test harness builds
 /// with overflow checks *on*, so such a profile wraps silently on-chain where
-/// a test fails — see the [Arithmetic](crate#arithmetic) section of the crate
+/// a test fails; see the [Arithmetic](crate#arithmetic) section of the crate
 /// docs, and prefer `checked_*` (or the storage-level
 /// [`NNInt`](crate::storage::NNInt) / [`Balance`](crate::storage::Balance)
 /// guards) for money math.
