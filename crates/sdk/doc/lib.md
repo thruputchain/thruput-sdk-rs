@@ -545,11 +545,15 @@ The encoded payload is separately capped at 256 bytes
 # Arithmetic
 
 [`U256`] and its signed counterpart [`I256`] behave like `u128` and `i128`,
-including on overflow: the operators wrap when `overflow-checks` is off — as
-in every contract profile — and panic when it is on. **The native test harness
-builds with overflow checks on**, so an overflow that fails a test wraps
-silently on-chain. A passing test proves nothing about overflow behavior in
-deployment.
+including on overflow: the operators wrap when `overflow-checks` is off and
+panic when it is on. **The native test harness builds with overflow checks
+on.** A contract profile that turns them off, as scaffolded projects have,
+wraps on-chain where a test fails, so a passing test proves nothing about
+overflow in deployment. Set `overflow-checks = true` under
+`[profile.release]` to make an overflowing operator, `abs` or negation trap
+on-chain too. In this repository's fixtures that adds about 3% to code size
+and under 0.1% to an ERC20 call's gas. It does not cover `as` casts; see
+[Integer conversions](#integer-conversions).
 
 Signed division is the one exception, and it follows the primitives: `I256::MIN
 / -1` and `I256::MIN % -1` panic in *every* profile, because that is what
@@ -601,6 +605,40 @@ these methods is `const fn`.
 A native test answers these operations through the test executor. A host
 program that is not a test, such as a tool that prints a `U256`, has no
 executor: enable the `software-arithmetic` feature of `thruput-u256` there.
+
+### Integer conversions
+
+A conversion *narrows* when the target type cannot hold every value of the
+source: `u64` to `u32`, `i128` to `u64`, `u128` to `i128`, or `u64` to
+`usize`. `usize` is 32 bits on the guest and 64 bits in a native test, so a
+native test cannot show a `usize` truncation. Three spellings narrow without
+failing:
+
+| Spelling | When the value does not fit |
+| --- | --- |
+| `x as u32` | Keeps the low bits. `-1i128 as u128` is `u128::MAX`. |
+| `u32::try_from(x).unwrap_or(u32::MAX)` | Returns the fallback. |
+| `a.saturating_sub(b)` | Returns the bound. |
+
+A *checked narrowing* throws instead. Write it as `try_from` followed by
+[`or_throw`](OrThrow::or_throw):
+
+```rust,no_run
+# #![allow(unexpected_cfgs)]
+# use thruput_sdk::*;
+# #[contract_exception]
+# pub enum MyError { TooManyEpochs = 1, Overflow = 2 }
+# fn example(index: u64, due: U256, bias: i32) {
+let epochs = u32::try_from(index).or_throw(MyError::TooManyEpochs);
+let due = i128::try_from(due).or_throw(MyError::Overflow);
+let size = bias.checked_abs().or_throw(MyError::Overflow);
+# }
+```
+
+Use `as` to widen, or where the value provably fits; say why in a comment.
+`abs` and unary minus overflow on the signed minimum: use `unsigned_abs`, or
+`checked_abs` and `checked_neg` with `or_throw`. Saturate only when the bound
+is the result you want, such as an allowance that stops at zero.
 
 # Time
 

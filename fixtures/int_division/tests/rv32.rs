@@ -154,7 +154,7 @@ fn rv32_zero_divisor_and_overflowing_quotient_still_trap() {
     with_client(|c| {
         // The language checks both before it divides, whatever the
         // profile's `overflow-checks` says, so the routines never see
-        // these operands. The contract profile turns `overflow-checks` off.
+        // these operands.
         for kind in KINDS {
             assert!(c.try_op64(kind, 7, 0, 1).is_err(), "u64 kind={kind}");
             assert!(c.try_op128(kind, 7, 0, 1).is_err(), "u128 kind={kind}");

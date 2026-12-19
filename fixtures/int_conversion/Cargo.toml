@@ -1,0 +1,36 @@
+[package]
+name = "int_conversion"
+description = "A contract that converts and negates integers the caller chooses"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. `thruput build -p int_conversion` derives
+# `--bin int_conversion` from the package name, so the name here must stay
+# the underscored package name. `required-features` keeps it out of host
+# builds.
+[[bin]]
+name = "int_conversion"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+thruput-sdk = { workspace = true }
+
+[dev-dependencies]
+int_conversion = { path = ".", features = ["dev"] }

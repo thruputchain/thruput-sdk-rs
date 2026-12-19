@@ -76,7 +76,11 @@ rustflags = [
 
 [profile.release]
 opt-level = 3
-overflow-checks = false
+# An overflowing operator, `abs` or negation traps instead of wrapping, as
+# in a native test. With panic=immediate-abort each check is a branch to a
+# trap: the fixtures' code grows about 3% and an ERC20 call's gas by under
+# 0.1%. `as` casts still truncate; see the SDK guide's Arithmetic section.
+overflow-checks = true
 debug = false
 strip = "symbols"
 debug-assertions = false
