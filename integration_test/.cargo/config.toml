@@ -32,7 +32,8 @@ rustflags = [
 
 [profile.release]
 opt-level = 3
-overflow-checks = false
+# Overflow traps on the guest as it panics in a native test.
+overflow-checks = true
 debug = false
 strip = "symbols"
 debug-assertions = false

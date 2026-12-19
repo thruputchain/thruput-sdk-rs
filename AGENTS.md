@@ -67,8 +67,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and development commands. Run
   `NNInt::inc` enforces its floor at commit; `strict_inc` checks immediately.
   Vector appends update an exclusive length slot. Do not assume all storage
   operations commute.
-- The fixtures and negative fixtures workspaces build contracts with overflow
-  checks on; the integration workspace and scaffolded projects turn them off.
+- Every contract workspace here builds with overflow checks on. Projects
+  scaffolded before the CLI template enabled them have them off.
   Use checked arithmetic for amounts, and `try_from` for conversions that might
   not fit. Native tests alone do not establish guest overflow behavior.
 - Keep RV32 flags in the leaf workspace configs. The fixtures, integration, and
