@@ -45,23 +45,17 @@ impl NftContract {
         self.config.get().administrator
     }
 
-    /// Owner of `token_id`, or `None` if it does not exist.
-    fn _owner_of(&self, token_id: &TokenId) -> Option<ContractAddress> {
-        self.owners.at(token_id).try_get().none_if_missing()
-    }
-
     /// Owner of `token_id`, throwing [`NftError::NonexistentToken`].
     fn _require_owned(&self, token_id: &TokenId) -> ContractAddress {
-        self._owner_of(token_id)
-            .unwrap_or_else(|| throw(NftError::NonexistentToken))
+        self.owners
+            .at(token_id)
+            .get_or_throw(NftError::NonexistentToken)
     }
 
     fn _approved_for(&self, token_id: &TokenId) -> ContractAddress {
         self.token_approvals
             .at(token_id)
-            .try_get()
-            .none_if_missing()
-            .unwrap_or(*CONTRACT_ADDR_ZERO)
+            .get_or(*CONTRACT_ADDR_ZERO)
     }
 
     fn _is_operator(
@@ -69,12 +63,7 @@ impl NftContract {
         owner: &ContractAddress,
         operator: &ContractAddress,
     ) -> bool {
-        self.operator_approvals
-            .at(owner)
-            .at(operator)
-            .try_get()
-            .none_if_missing()
-            .unwrap_or(false)
+        self.operator_approvals.at(owner).at(operator).get_or(false)
     }
 
     /// True when `spender` may move `token_id`, currently owned by `owner`.
@@ -265,14 +254,14 @@ impl NftContract {
         name: Name,
         symbol: Symbol,
     ) {
-        if self.config.try_get().none_if_missing().is_some() {
-            throw(NftAdminError::AlreadyInitialized);
-        }
-        self.config.set_exclusive(&Config {
-            administrator: *administrator,
-            name,
-            symbol,
-        });
+        self.config.set_new(
+            &Config {
+                administrator: *administrator,
+                name,
+                symbol,
+            },
+            NftAdminError::AlreadyInitialized,
+        );
     }
 
     /// Create `token_id` owned by `to`, with `metadata` at a URI or on
@@ -290,13 +279,10 @@ impl NftContract {
             get_caller() == self._administrator(),
             NftAdminError::MustBeAdministrator,
         );
-        ensure(
-            self._owner_of(token_id).is_none(),
-            NftAdminError::TokenAlreadyMinted,
-        );
-
+        self.owners
+            .at_mut(token_id)
+            .set_new(to, NftAdminError::TokenAlreadyMinted);
         self.balances.at_mut(to).lazy_increase(1);
-        self.owners.at_mut_exclusive(token_id).set(to);
         self.metadata.at_mut_exclusive(token_id).set(&metadata);
 
         log_mint_event(to, token_id);

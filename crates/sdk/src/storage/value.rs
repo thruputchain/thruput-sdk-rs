@@ -82,10 +82,88 @@ where
     }
 }
 
+/// Reads for a key that may be missing.
+///
+/// Each read treats only a missing key specially. Any other failure (a
+/// value that does not decode as `T`, another storage type at the key)
+/// aborts, as [`get`](Value::get) does.
+impl<T> Value<T>
+where
+    T: for<'a> xdrs::ReadXDR<'a>,
+{
+    /// The stored value, or `None` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_none(&self) -> Option<T> {
+        use crate::exn::NoneIfMissing;
+        self.try_get().none_if_missing()
+    }
+
+    /// The stored value, or `default` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or(&self, default: T) -> T {
+        self.get_or_none().unwrap_or(default)
+    }
+
+    /// The stored value, or `T::default()` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_default(&self) -> T
+    where
+        T: Default,
+    {
+        self.get_or_none().unwrap_or_default()
+    }
+
+    /// The stored value. Throws `exn` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_throw<E: crate::Exn>(&self, exn: E) -> T {
+        use crate::throw::OrThrow;
+        self.get_or_none().or_throw(exn)
+    }
+
+    /// Read the value and delete the key exclusively, or return `None` if
+    /// the key is missing.
+    ///
+    /// The delete is exclusive: if two transactions in one block take the
+    /// same key, the second conflicts and cannot commit. A value taken this
+    /// way is therefore taken once. Two plain
+    /// [`delete`](super::Deletable::delete)s of one key would both commit.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn take(&mut self) -> Option<T> {
+        use super::deletable::Deletable;
+        let value = self.get_or_none()?;
+        self.delete_exclusive();
+        Some(value)
+    }
+}
+
+impl<T> Value<T> {
+    /// Whether a value is stored at the key. Does not decode it.
+    ///
+    /// Aborts if the key holds another storage type.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn exists(&self) -> bool {
+        crate::sys_exn::bytestring::bytestring_exists(self.key.get())
+    }
+}
+
 impl<T> Value<T>
 where
     T: xdrs::WriteXDR,
 {
+    /// Store `value` exclusively if the key is missing. Throws `exn` if a
+    /// value is already stored.
+    ///
+    /// Other transactions in the block see the key as missing, so they can
+    /// pass the check too. The exclusive write makes all but the first of
+    /// them conflict, even when they store an identical value.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn set_new<E: crate::Exn>(&mut self, value: &T, exn: E) {
+        if self.exists() {
+            crate::throw::throw(exn);
+        }
+        self.set_exclusive(value);
+    }
+
     /// Serialize and store the value immediately.
     pub fn set(&mut self, value: &T) {
         use crate::re_throw::OrReThrow;
