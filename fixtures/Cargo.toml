@@ -28,6 +28,7 @@ members = [
     "genesis_deployer",
     "hasher",
     "signed_op_wallet",
+    "commit_reveal",
     "permit_wallet",
     "token_permit_wallet",
     "rcq_test",

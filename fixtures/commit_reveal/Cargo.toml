@@ -1,0 +1,39 @@
+[package]
+name = "commit_reveal"
+description = "A bounty that takes commit-reveal answers"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev"]
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+# The rv32 artifact. `thruput build -p commit_reveal` derives
+# `--bin commit_reveal` from the package name, so the name here must stay the
+# underscored package name. `required-features` keeps it out of host builds.
+[[bin]]
+name = "commit_reveal"
+path = "src/main.rs"
+required-features = ["entrypoints"]
+
+[dependencies]
+# `alloc`: `Note` is a `BytesM`, which decodes into a `Vec`.
+thruput-sdk = { workspace = true, features = ["alloc"] }
+
+[dev-dependencies]
+commit_reveal = { path = ".", features = ["dev"] }
+# The client side: the same digest, hashed with `sha2` outside any
+# transaction. A dev-dependency, so it is never built for rv32.
+thruput-domain-separator = { workspace = true, features = ["std"] }
