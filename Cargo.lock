@@ -1069,6 +1069,7 @@ dependencies = [
  "thiserror",
  "thruput-contract-spec",
  "thruput-contract-util",
+ "thruput-domain-separator",
  "thruput-event",
  "thruput-exn",
  "thruput-macros",

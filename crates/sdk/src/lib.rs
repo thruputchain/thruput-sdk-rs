@@ -178,6 +178,7 @@ pub use thruput_contract_util::remote;
 // `thruput_sdk::block::get_block_height` and `thruput_sdk::get_block_height`
 // are supported paths.
 pub mod block;
+pub mod commit_reveal;
 pub mod crypto;
 pub mod event;
 pub mod exn;

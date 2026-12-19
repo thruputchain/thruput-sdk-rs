@@ -666,6 +666,8 @@ The SDK provides convenient wrappers around Thruput syscalls:
   [`contract_revert`]: frame context and exit routines
 - [`crypto`]: hash and signature operations
 - [`Hasher`]: incremental hashing
+- [`mod@commit_reveal`]: commitment digests a client can compute off-chain,
+  and a store for commitments with no deadline
 - Key-value storage primitives, re-exported at the crate root:
   - [`delete`], [`delete_exclusive`]: remove entries
   - [`bytestring_set`], [`bytestring_get_sized`]: byte blobs

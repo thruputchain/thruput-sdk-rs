@@ -765,6 +765,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "thruput-contract-spec",
+ "thruput-domain-separator",
  "thruput-event",
  "thruput-exn",
  "thruput-macros",

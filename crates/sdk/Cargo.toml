@@ -31,6 +31,10 @@ thruput-event = { workspace = true }
 thruput-exn = { workspace = true }
 thruput-contract-spec = { workspace = true }
 thruput-u256 = { workspace = true }
+# The commit-reveal preimage, shared with off-chain clients. No features: the
+# SDK hashes it through its own syscall wrapper. Not `workspace = true`: the
+# workspace entry keeps the default `std` features, which a guest must not have.
+thruput-domain-separator = { path = "../domain-separator", version = "=0.68.0-rc.3", default-features = false }
 xdrs = { workspace = true, features = ["heapless"] }
 
 # Optional Thruput dependencies
@@ -54,6 +58,8 @@ heapless = { workspace = true }
 [dev-dependencies]
 # When running tests, enable recommended development features
 thruput-sdk = { path = ".", features = ["dev"] }
+# The client side of the commit-reveal digest, hashed with `sha2`.
+thruput-domain-separator = { workspace = true }
 
 ed25519-dalek = "3"
 hex-literal = { workspace = true }

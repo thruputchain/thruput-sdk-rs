@@ -306,6 +306,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "thruput-domain-separator"
+version = "0.68.0-rc.3"
+dependencies = [
+ "thruput-contract-spec",
+ "thruput-xdr",
+ "thruput-xdrs",
+]
+
+[[package]]
 name = "thruput-event"
 version = "0.68.0-rc.3"
 dependencies = [
@@ -364,6 +373,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "thruput-contract-spec",
+ "thruput-domain-separator",
  "thruput-event",
  "thruput-exn",
  "thruput-macros",
