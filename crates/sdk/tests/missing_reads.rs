@@ -1,5 +1,5 @@
 //! Reads of storage that may be missing: `get_or_none`, `get_or`,
-//! `get_or_default`, `get_or_throw`, `exists`, `set_new` and `take` on
+//! `get_or_default`, `get_or_throw`, `exists` and `take_exclusive` on
 //! `Value`, and `get`, `get_or_none` and `exists` on `NNInt`.
 
 #![allow(unexpected_cfgs)]
@@ -111,32 +111,15 @@ fn exists_aborts_on_another_storage_type() {
     );
 }
 
-contract_test!(test_value_set_new {
+contract_test!(test_value_take_exclusive {
     let mut val: Value<u32> = Keypath::default().into();
-    val.set_new(&3, TestError::Present);
-    assert_eq!(val.get(), 3);
-    assert_eq!(val.flags(), StorageFlags::ExclusiveLock);
-});
-
-#[test]
-fn set_new_throws_when_present() {
-    let result = run(|| {
-        let mut val: Value<u32> = Keypath::default().into();
-        val.set(&3);
-        val.set_new(&4, TestError::Present);
-    });
-    assert_eq!(result.assert_abort_as::<TestError>(), TestError::Present);
-}
-
-contract_test!(test_value_take {
-    let mut val: Value<u32> = Keypath::default().into();
-    assert_eq!(val.take(), None);
+    assert_eq!(val.take_exclusive(), None);
 
     val.set(&8);
-    assert_eq!(val.take(), Some(8));
+    assert_eq!(val.take_exclusive(), Some(8));
     assert!(!val.exists());
     assert_eq!(val.flags(), StorageFlags::ExclusiveLock);
-    assert_eq!(val.take(), None);
+    assert_eq!(val.take_exclusive(), None);
 });
 
 /// Store `value` at the test key in its own block.
@@ -162,15 +145,15 @@ fn commit(
     })
 }
 
-// Two transactions in one block both see the value. Only the first take
-// commits.
+// Two transactions in one block both see the value. Only the first
+// `take_exclusive` commits.
 #[test]
 fn second_take_in_a_block_conflicts() {
     let env = TestEnvironment::no_cost();
     seed(&env, 8);
     let take = || {
         let mut val: Value<u32> = Keypath::default().into();
-        assert_eq!(val.take(), Some(8));
+        assert_eq!(val.take_exclusive(), Some(8));
     };
     assert!(matches!(commit(&env, take), TryCommitResult::Ok));
     assert!(matches!(
@@ -179,7 +162,7 @@ fn second_take_in_a_block_conflicts() {
     ));
 }
 
-// The pattern `take` replaces: two plain deletes of one key both commit.
+// The pattern `take_exclusive` replaces: two plain deletes of one key both commit.
 #[test]
 fn second_plain_delete_in_a_block_commits() {
     let env = TestEnvironment::no_cost();
@@ -193,13 +176,15 @@ fn second_plain_delete_in_a_block_commits() {
     assert!(matches!(commit(&env, claim), TryCommitResult::Ok));
 }
 
-// Identical plain writes merge. Identical `set_new`s do not.
+// A guard on `exists` passes in every transaction of the block. The
+// exclusive write makes the second one conflict, even with the same value.
 #[test]
-fn second_set_new_in_a_block_conflicts() {
+fn guarded_exclusive_set_conflicts_in_a_block() {
     let env = TestEnvironment::no_cost();
     let init = || {
         let mut val: Value<u32> = Keypath::default().into();
-        val.set_new(&3, TestError::Present);
+        ensure(!val.exists(), TestError::Present);
+        val.set_exclusive(&3);
     };
     assert!(matches!(commit(&env, init), TryCommitResult::Ok));
     assert!(matches!(
@@ -245,7 +230,7 @@ fn nnint_get_aborts_on_another_storage_type() {
     );
 }
 
-// The pattern `set_new` replaces: identical plain writes both commit.
+// With a plain write, identical guarded writes both commit.
 #[test]
 fn second_identical_plain_set_in_a_block_commits() {
     let env = TestEnvironment::no_cost();

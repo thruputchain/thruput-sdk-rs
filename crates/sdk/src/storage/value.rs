@@ -121,10 +121,10 @@ where
     }
 
     /// Read the value and delete the key, or return `None` if it is missing.
-    /// The delete is exclusive, so a second take of the key in one block
-    /// conflicts.
+    /// The delete is exclusive, so a second `take_exclusive` of the key in
+    /// one block conflicts.
     #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
-    pub fn take(&mut self) -> Option<T> {
+    pub fn take_exclusive(&mut self) -> Option<T> {
         use super::deletable::Deletable;
         let value = self.get_or_none()?;
         self.delete_exclusive();
@@ -146,17 +146,6 @@ impl<T> Value<T>
 where
     T: xdrs::WriteXDR,
 {
-    /// Store `value` exclusively if the key is missing, else throw `exn`.
-    /// The exclusive write makes all but the first writer in a block
-    /// conflict, even with an identical value.
-    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
-    pub fn set_new<E: crate::Exn>(&mut self, value: &T, exn: E) {
-        if self.exists() {
-            crate::throw::throw(exn);
-        }
-        self.set_exclusive(value);
-    }
-
     /// Serialize and store the value immediately.
     pub fn set(&mut self, value: &T) {
         use crate::re_throw::OrReThrow;

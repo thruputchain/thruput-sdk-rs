@@ -254,14 +254,12 @@ impl NftContract {
         name: Name,
         symbol: Symbol,
     ) {
-        self.config.set_new(
-            &Config {
-                administrator: *administrator,
-                name,
-                symbol,
-            },
-            NftAdminError::AlreadyInitialized,
-        );
+        ensure(!self.config.exists(), NftAdminError::AlreadyInitialized);
+        self.config.set_exclusive(&Config {
+            administrator: *administrator,
+            name,
+            symbol,
+        });
     }
 
     /// Create `token_id` owned by `to`, with `metadata` at a URI or on
@@ -279,10 +277,13 @@ impl NftContract {
             get_caller() == self._administrator(),
             NftAdminError::MustBeAdministrator,
         );
-        self.owners
-            .at_mut(token_id)
-            .set_new(to, NftAdminError::TokenAlreadyMinted);
+        ensure(
+            !self.owners.at(token_id).exists(),
+            NftAdminError::TokenAlreadyMinted,
+        );
+
         self.balances.at_mut(to).lazy_increase(1);
+        self.owners.at_mut_exclusive(token_id).set(to);
         self.metadata.at_mut_exclusive(token_id).set(&metadata);
 
         log_mint_event(to, token_id);
