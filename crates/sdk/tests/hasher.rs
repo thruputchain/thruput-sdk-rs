@@ -45,6 +45,16 @@ contract_test!(test_hasher {
     assert_eq!(h.finish(), EXPECTED);
 });
 
+// `update` takes unsized byte views as they come: a `&[u8]` slice and a
+// `&str`, with no extra borrow, as well as sized ones.
+contract_test!(test_hasher_update_takes_unsized_input {
+    let foobar: &[u8] = b"foobar";
+    let mut h = Hasher::new();
+    h.update(&foobar[..3]);
+    h.update("bar");
+    assert_eq!(h.finish(), EXPECTED);
+});
+
 // Hashing the empty input on a brand-new (never-updated) hasher must return
 // the SHA-256 of the empty string: construction creates the VM-side stream
 // eagerly, so finalize sees an empty stream rather than a missing one.

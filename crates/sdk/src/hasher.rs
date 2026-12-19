@@ -34,11 +34,12 @@ impl Hasher {
         Ok(Hasher { index })
     }
 
-    /// Append data to the hasher input.
+    /// Append data to the hasher input: anything that views as bytes, such
+    /// as a `&[u8]`, a `&str` or a `&[u8; N]`.
     ///
     /// Throws a syscall exception (aborting the frame) if the host call
     /// fails.
-    pub fn update<I: AsRef<[u8]>>(&mut self, input: &I) {
+    pub fn update<I: AsRef<[u8]> + ?Sized>(&mut self, input: &I) {
         crate::sys::raw_SHA256Update(self.index, input.as_ref(), false)
             .or_syscall_throw(SyscallNo::kSHA256Update);
     }
