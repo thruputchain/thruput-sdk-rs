@@ -21,10 +21,7 @@
 //! while re-throwing everything else (wrong storage type at the key,
 //! corrupt encodings, host faults). One exception: `NNInt::get` reads a
 //! missing key as zero, where `NNInt::try_get` reports it.
-//!
-//! For a key that may be missing, `Value` and `NNInt` also have `get_or_none`
-//! and `exists`, and `Value` has `get_or`, `get_or_default`, `get_or_throw`,
-//! `set_new` and `take`. These treat only a missing key specially.
+//! For other reads of a key that may be missing, see `Value` and `NNInt`.
 
 pub(crate) mod abort_encode;
 pub(crate) mod cross_exn;

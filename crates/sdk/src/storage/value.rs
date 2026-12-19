@@ -120,13 +120,9 @@ where
         self.get_or_none().or_throw(exn)
     }
 
-    /// Read the value and delete the key exclusively, or return `None` if
-    /// the key is missing.
-    ///
-    /// The delete is exclusive: if two transactions in one block take the
-    /// same key, the second conflicts and cannot commit. A value taken this
-    /// way is therefore taken once. Two plain
-    /// [`delete`](super::Deletable::delete)s of one key would both commit.
+    /// Read the value and delete the key, or return `None` if it is missing.
+    /// The delete is exclusive, so a second take of the key in one block
+    /// conflicts.
     #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
     pub fn take(&mut self) -> Option<T> {
         use super::deletable::Deletable;
@@ -150,12 +146,9 @@ impl<T> Value<T>
 where
     T: xdrs::WriteXDR,
 {
-    /// Store `value` exclusively if the key is missing. Throws `exn` if a
-    /// value is already stored.
-    ///
-    /// Other transactions in the block see the key as missing, so they can
-    /// pass the check too. The exclusive write makes all but the first of
-    /// them conflict, even when they store an identical value.
+    /// Store `value` exclusively if the key is missing, else throw `exn`.
+    /// The exclusive write makes all but the first writer in a block
+    /// conflict, even with an identical value.
     #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
     pub fn set_new<E: crate::Exn>(&mut self, value: &T, exn: E) {
         if self.exists() {
