@@ -50,8 +50,8 @@ pub use backend::Syscall;
 
 mod separator;
 pub use separator::{
-    DomainSeparator, PARALLEL_BATCH, PROPOSAL_TXS, PUBKEY_ACCOUNT, PUBLIC_KEY,
-    SIGNED_OP, TRANSACTION,
+    COMMITMENT, DomainSeparator, PARALLEL_BATCH, PROPOSAL_TXS, PUBKEY_ACCOUNT,
+    PUBLIC_KEY, SIGNED_OP, TRANSACTION,
 };
 
 mod preimage;
@@ -61,6 +61,9 @@ mod transaction;
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub use transaction::transaction_signature_preimage;
+
+mod commitment;
+pub use commitment::Commitment;
 
 #[cfg(feature = "alloc")]
 mod operation;

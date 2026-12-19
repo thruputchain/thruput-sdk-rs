@@ -132,6 +132,13 @@ pub const TRANSACTION: DomainSeparator = domain_separator!(b"Transaction");
 /// made under the old one stop verifying.
 pub const SIGNED_OP: DomainSeparator = domain_separator!(b"SignedOp");
 
+/// Domain separator for commit–reveal commitments (`"Commitment"`); see
+/// [`Commitment`](crate::Commitment).
+///
+/// Hashed, unlike [`SIGNED_OP`], and likewise not a protocol separator: only
+/// contracts and clients see these bytes.
+pub const COMMITMENT: DomainSeparator = domain_separator!(b"Commitment");
+
 /// Domain separator for the transaction proposal hash in a consensus value.
 pub const PROPOSAL_TXS: DomainSeparator = domain_separator!(b"ProposalTxs");
 
@@ -174,6 +181,7 @@ mod tests {
             &PUBLIC_KEY,
             &TRANSACTION,
             &SIGNED_OP,
+            &COMMITMENT,
             &PROPOSAL_TXS,
             &PARALLEL_BATCH,
         ];
