@@ -82,6 +82,66 @@ where
     }
 }
 
+/// Reads for a key that may be missing.
+///
+/// Each read treats only a missing key specially. Any other failure (a
+/// value that does not decode as `T`, another storage type at the key)
+/// aborts, as [`get`](Value::get) does.
+impl<T> Value<T>
+where
+    T: for<'a> xdrs::ReadXDR<'a>,
+{
+    /// The stored value, or `None` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_none(&self) -> Option<T> {
+        use crate::exn::NoneIfMissing;
+        self.try_get().none_if_missing()
+    }
+
+    /// The stored value, or `default` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or(&self, default: T) -> T {
+        self.get_or_none().unwrap_or(default)
+    }
+
+    /// The stored value, or `T::default()` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_default(&self) -> T
+    where
+        T: Default,
+    {
+        self.get_or_none().unwrap_or_default()
+    }
+
+    /// The stored value. Throws `exn` if the key is missing.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_throw<E: crate::Exn>(&self, exn: E) -> T {
+        use crate::throw::OrThrow;
+        self.get_or_none().or_throw(exn)
+    }
+
+    /// Read the value and delete the key, or return `None` if it is missing.
+    /// The delete is exclusive, so a second `take_exclusive` of the key in
+    /// one block conflicts.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn take_exclusive(&mut self) -> Option<T> {
+        use super::deletable::Deletable;
+        let value = self.get_or_none()?;
+        self.delete_exclusive();
+        Some(value)
+    }
+}
+
+impl<T> Value<T> {
+    /// Whether a value is stored at the key. Does not decode it.
+    ///
+    /// Aborts if the key holds another storage type.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn exists(&self) -> bool {
+        crate::sys_exn::bytestring::bytestring_exists(self.key.get())
+    }
+}
+
 impl<T> Value<T>
 where
     T: xdrs::WriteXDR,
