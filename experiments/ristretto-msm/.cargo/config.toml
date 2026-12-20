@@ -25,7 +25,7 @@ rustflags = [
 
 [profile.release]
 opt-level = 3
-# Overflow traps on the guest as it panics in a native test.
+# The contract's own code traps on overflow, as it panics in a native test.
 overflow-checks = true
 debug = false
 strip = "symbols"
@@ -33,3 +33,11 @@ debug-assertions = false
 panic = "abort"
 lto = true
 codegen-units = 1
+
+# Dependencies skip the checks: in the SDK, core and alloc they grew the
+# fixtures' code by 3%. thruput-u256 keeps them, so U256 and I256 trap too.
+[profile.release.package."*"]
+overflow-checks = false
+
+[profile.release.package.thruput-u256]
+overflow-checks = true
