@@ -62,3 +62,17 @@ fn mul_div_u256_matches_a_transaction() {
     check();
     native(check);
 }
+
+#[test]
+fn square_roots_match_a_transaction() {
+    let check = || {
+        assert_eq!(U256::from(99).integer_sqrt(), U256::from(9));
+        assert_eq!(
+            U256::from(99).sqrt_rounding(Rounding::Ceil),
+            U256::from(10)
+        );
+        assert_eq!(U256::MAX.integer_sqrt(), U256::from(u128::MAX));
+    };
+    check();
+    native(check);
+}

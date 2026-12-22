@@ -1,9 +1,9 @@
 //! Runs a test body in a native transaction.
 //!
 //! `thruput-u256` divides and takes square roots only through the runtime's
-//! host operations, and the native executor answers square roots only inside a
-//! transaction. A panic in the body is carried out of the transaction and
-//! resumed here, so `#[should_panic]` sees the body's own message.
+//! host operations, which a contract always makes inside a transaction. A
+//! panic in the body is carried out of the transaction and resumed here, so
+//! `#[should_panic]` sees the body's own message.
 
 use std::panic::{self, AssertUnwindSafe};
 use thruput_native_exec::test_environment::TestEnvironment;
