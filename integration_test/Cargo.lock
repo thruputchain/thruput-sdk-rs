@@ -648,7 +648,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-contract-spec"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "heapless",
  "thruput-spec",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-contract-util"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "sha2",
  "syn 3.0.4",
@@ -669,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-domain-separator"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "sha2",
  "thruput-contract-spec",
@@ -679,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-erc20-if"
-version = "0.1.85-rc.4"
+version = "0.1.85-rc.5"
 dependencies = [
  "thiserror",
  "thruput-sdk",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-erc20-native-test"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thiserror",
  "thruput-erc20-if",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-erc20-test"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thiserror",
  "thruput-erc20-if",
@@ -708,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-event"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -716,14 +716,14 @@ dependencies = [
 
 [[package]]
 name = "thruput-exn"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-xdrs",
 ]
 
 [[package]]
 name = "thruput-macros"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -736,7 +736,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-native-exec"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "sha2",
  "thruput-event",
@@ -751,14 +751,14 @@ dependencies = [
 
 [[package]]
 name = "thruput-rv32-runtime"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-xdr",
 ]
 
 [[package]]
 name = "thruput-sdk"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "heapless",
  "linkme",
@@ -779,9 +779,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-spec"
-version = "0.82.0"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22b40a0551ef703c68217602087b35a13f91acfd754b9b131cefbce347abcc5c"
+checksum = "884265f0ae84147366355886c6b6299169ba7328dfbaa052cabf622c52b94f0e"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-storage-cost"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -797,7 +797,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-sys"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "fslock",
  "sha2",
@@ -806,13 +806,13 @@ dependencies = [
 
 [[package]]
 name = "thruput-syscall"
-version = "0.82.0"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83f48842f88021324d7176b5abfff981d648c326670a2dc9a71ed00475bc411d"
+checksum = "a89b52d6a6834dd8a83d7c07d1016dc0cc6bf39001640d9631f14aef8bb2d0a6"
 
 [[package]]
 name = "thruput-token-if"
-version = "0.1.85-rc.4"
+version = "0.1.85-rc.5"
 dependencies = [
  "thiserror",
  "thruput-sdk",
@@ -821,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-token-native-test"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-sdk",
  "thruput-token-if",
@@ -830,7 +830,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-token-test"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thiserror",
  "thruput-sdk",
@@ -839,9 +839,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-trace"
-version = "0.82.0"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecca2e496d12a5f4fa04c5f519219981be07db615e266ff8b997cce47b5e3fec"
+checksum = "468b6b2970da648d83da4ffa5b6ba153066ef1413f4eb25f70ee58a2175bbe79"
 dependencies = [
  "thruput-xdr",
  "thruput-xdrs",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "thruput-u256"
-version = "0.68.0-rc.4"
+version = "0.68.0-rc.5"
 dependencies = [
  "thruput-contract-spec",
  "thruput-xdr",
@@ -858,9 +858,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-xdr"
-version = "0.82.0"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5ab632c646beccfd29f9b8ad68ace9ace739ea1d7ec0e92eb1576c62de4fb17"
+checksum = "0186a55059846f45ab182edc0dceb70482969c2da04697211442667cd31c49fe"
 dependencies = [
  "bs58",
  "serde",
@@ -872,18 +872,18 @@ dependencies = [
 
 [[package]]
 name = "thruput-xdr-common"
-version = "0.19.4"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cdc6aecc2f2e73d568a3496261c9303c4e44f50eb9b7da369622920c77d4b62"
+checksum = "5b33aa4e7b16d406d0bac409460ea13ed464ea10bf1fa43ce6474813d51e8940"
 dependencies = [
  "escape-bytes",
 ]
 
 [[package]]
 name = "thruput-xdr-derive"
-version = "0.19.4"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64b434d7ef1d67bfb1f1acb3e39818af89a1ec1f058d2a23d2361ce2ac6b4b90"
+checksum = "35d3d447aed8114b694001d9a4582b0f4f0f325c55a28fa871deae8774737a99"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -893,9 +893,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-xdr-repr"
-version = "0.19.4"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "faa38cddd581ce0683b0990c442cf1869c633fcea6de8d072b8af292da4ae1a9"
+checksum = "f8681180413a63b2f07416f9c66480cdf88dcf6fe498203fb2c0ab476c4f8422"
 dependencies = [
  "heapless",
  "thruput-xdr-common",
@@ -903,9 +903,9 @@ dependencies = [
 
 [[package]]
 name = "thruput-xdrs"
-version = "0.19.4"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31289a8fe43b2a94ecfcae2ef2315d3d44eb69991bbdca36bdd74101a1f6d21b"
+checksum = "826fc7a33b9b66788492b4fa8132f0397acfafd775ce31ef3819470becd33949"
 dependencies = [
  "heapless",
  "thruput-xdr-common",

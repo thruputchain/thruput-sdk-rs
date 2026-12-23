@@ -51,21 +51,21 @@ categories = ["blockchain"]
 edition = "2024"
 
 [workspace.dependencies]
-thruput-sdk = { path = "../crates/sdk" , version = "=0.68.0-rc.4" }
-thruput-domain-separator = { path = "../crates/domain-separator", version = "=0.68.0-rc.4", default-features = false }
+thruput-sdk = { path = "../crates/sdk" , version = "=0.68.0-rc.5" }
+thruput-domain-separator = { path = "../crates/domain-separator", version = "=0.68.0-rc.5", default-features = false }
 
-thruput-erc20-if = { path = "../standard-interfaces/thruput-erc20", version = "=0.1.85-rc.4" }
-thruput-token-if = { path = "../standard-interfaces/thruput-token", version = "=0.1.85-rc.4" }
+thruput-erc20-if = { path = "../standard-interfaces/thruput-erc20", version = "=0.1.85-rc.5" }
+thruput-token-if = { path = "../standard-interfaces/thruput-token", version = "=0.1.85-rc.5" }
 
 # Keyed by the packages' former names, which the contracts submodule's
 # itc_erc20 still uses.
-erc20-test = { package = "thruput-erc20-test", path = "../standard-tests/erc20-test", version = "=0.68.0-rc.4" }
-erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard-tests/erc20-native-test", version = "=0.68.0-rc.4" }
-token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.4" }
+erc20-test = { package = "thruput-erc20-test", path = "../standard-tests/erc20-test", version = "=0.68.0-rc.5" }
+erc20-native-test = { package = "thruput-erc20-native-test", path = "../standard-tests/erc20-native-test", version = "=0.68.0-rc.5" }
+token-native-test = { package = "thruput-token-native-test", path = "../standard-tests/token-native-test", version = "=0.68.0-rc.5" }
 
 # Dependencies from protocol-rs
-thruput-xdr = { version = "=0.82.0", features = ["xdrs", "syscalls"] }
-thruput-syscall = { version = "=0.82.0" }
+thruput-xdr = { version = "=0.85.0", features = ["xdrs", "syscalls"] }
+thruput-syscall = { version = "=0.85.0" }
 
 # External crates.io dependencies
 sha2 = { version = "0.11.0", default-features = false }
