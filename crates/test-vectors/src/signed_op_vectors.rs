@@ -168,7 +168,7 @@ pub fn generate() -> Value {
         // 3: the signed message binds the type reference, `type_ref_cxs_hex`.
         "version": 3,
         "category": "signed_op",
-        "domain_separator_cxs_hex": hex(SIGNED_OP),
+        "domain_separator_cxs_hex": hex(SIGNED_OP.as_bytes()),
         "vectors": vectors,
     })
 }

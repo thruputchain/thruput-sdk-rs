@@ -386,7 +386,7 @@ pub fn generate() -> Value {
     json!({
         "version": 1,
         "category": "pubkey_auth",
-        "transaction_domain_separator_cxs_hex": hex(TRANSACTION),
+        "transaction_domain_separator_cxs_hex": hex(TRANSACTION.as_bytes()),
         "pubkey_claim_key_id": PUBKEY_CLAIM_KEY_ID,
         "vectors": vectors,
     })

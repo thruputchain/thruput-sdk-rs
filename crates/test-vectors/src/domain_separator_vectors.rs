@@ -97,8 +97,8 @@ pub fn generate() -> Value {
             let address = pubkey_account_address(&preimage);
             json!({
                 "domain_separator": "PubkeyAccount",
-                "domain_separator_cxs_hex": hex(PUBKEY_ACCOUNT),
-                "pubkey_domain_separator_cxs_hex": hex(PUBLIC_KEY),
+                "domain_separator_cxs_hex": hex(PUBKEY_ACCOUNT.as_bytes()),
+                "pubkey_domain_separator_cxs_hex": hex(PUBLIC_KEY.as_bytes()),
                 "scheme": scheme_name(&case.pubkey),
                 "pubkey_hex": hex(key_bytes(&case.pubkey)),
                 "pubkey_cxs_hex": hex(&xdrs::cxs::encode(&case.pubkey).unwrap()),
