@@ -50,11 +50,9 @@ pub use backend::Syscall;
 
 mod separator;
 pub use separator::{
-    DomainSeparator, PARALLEL_BATCH, PROPOSAL_TXS, PUBKEY_ACCOUNT, PUBLIC_KEY,
-    SIGNED_OP, TRANSACTION,
+    PARALLEL_BATCH, PROPOSAL_TXS, PUBKEY_ACCOUNT, PUBLIC_KEY, SIGNED_OP,
+    TRANSACTION,
 };
-
-mod preimage;
 
 #[cfg(feature = "alloc")]
 mod transaction;

@@ -37,14 +37,14 @@ const KEY_SCRATCH: usize = {
     let mldsa65 = <MlDsa65PublicKey as ConstMaxSize>::MAX_SIZE.unwrap();
     let payload = if ed25519 > mldsa65 { ed25519 } else { mldsa65 };
     let object_max = <u32 as ConstMaxSize>::MAX_SIZE.unwrap() + payload;
-    PUBLIC_KEY.as_bytes().len() + object_max
+    PUBLIC_KEY.len() + object_max
 };
 
 /// `sha256( cxs(DomainSeparator("PublicKey")) || cxs(public_key) )`, hashed
 /// with `H`.
 fn key_hash<H: Sha256Backend>(public_key: &PublicKey) -> PublicKeyHash {
     let mut scratch = [MaybeUninit::<u8>::uninit(); KEY_SCRATCH];
-    let prefix = PUBLIC_KEY.as_bytes();
+    let prefix = PUBLIC_KEY;
     for (slot, byte) in scratch.iter_mut().zip(prefix) {
         slot.write(*byte);
     }
@@ -69,7 +69,7 @@ const SCRATCH: usize = {
         Some(n) => n,
         None => panic!("PubkeyAccountPreimage has an unbounded CXS size"),
     };
-    PUBKEY_ACCOUNT.as_bytes().len() + object_max
+    PUBKEY_ACCOUNT.len() + object_max
 };
 
 /// `sha256( cxs(DomainSeparator("PubkeyAccount")) || cxs(preimage) )`, hashed
@@ -79,14 +79,28 @@ fn derive<H: Sha256Backend>(
     preimage: &PubkeyAccountPreimage,
 ) -> ContractAddress {
     let mut scratch = [MaybeUninit::<u8>::uninit(); SCRATCH];
+    let (prefix, rest) = scratch.split_at_mut(PUBKEY_ACCOUNT.len());
+    for (slot, byte) in prefix.iter_mut().zip(PUBKEY_ACCOUNT) {
+        slot.write(*byte);
+    }
+    // Takes the unchecked encode path: on gas-metered guests the bounds check
+    // and error path are pure overhead, the buffer being sized to the worst
+    // case.
     // SAFETY: `SCRATCH` is the prefix length plus `PubkeyAccountPreimage`'s
     // worst-case CXS size (`ConstMaxSize::MAX_SIZE`, checked to be bounded at
-    // compile time), so the buffer always holds the encoded preimage.
+    // compile time), so `rest` always holds the encoded preimage.
     // `PubkeyAccountPreimage` has no variable-length fields, so it cannot
     // violate a declared XDR bound.
-    let hash =
-        unsafe { PUBKEY_ACCOUNT.hash_into::<H, _>(preimage, &mut scratch) };
-    ContractAddress::new(hash.into_inner())
+    let size = unsafe { xdrs::cxs::encode_into_unchecked(preimage, rest) };
+    // SAFETY: the loop initialized the prefix, and the writer initializes
+    // every byte it counts.
+    let bytes = unsafe {
+        core::slice::from_raw_parts(
+            scratch.as_ptr().cast::<u8>(),
+            PUBKEY_ACCOUNT.len() + size,
+        )
+    };
+    ContractAddress::new(H::sha256(bytes))
 }
 
 /// Derivation on the in-process `sha2` backend — for host tooling deriving an
@@ -168,7 +182,7 @@ mod tests {
     #[test]
     fn key_hash_matches_manual_derivation() {
         for key in [ed25519(7), mldsa65(7)] {
-            let mut manual = PUBLIC_KEY.as_bytes().to_vec();
+            let mut manual = PUBLIC_KEY.to_vec();
             manual.extend_from_slice(&xdrs::cxs::encode(&key).unwrap());
             let expected = PublicKeyHash::new(Sha2::sha256(&manual));
             assert_eq!(public_key_hash(&key), expected);
@@ -188,14 +202,14 @@ mod tests {
     #[test]
     fn key_scratch_fits_largest_key() {
         // The checked encoding must fit even the largest supported key.
-        assert!(KEY_SCRATCH >= PUBLIC_KEY.as_bytes().len() + 1 + 1952);
+        assert!(KEY_SCRATCH >= PUBLIC_KEY.len() + 1 + 1952);
         let _ = public_key_hash(&mldsa65(0xff));
     }
 
     #[test]
     fn matches_manual_derivation() {
         let p = sample();
-        let mut manual = PUBKEY_ACCOUNT.as_bytes().to_vec();
+        let mut manual = PUBKEY_ACCOUNT.to_vec();
         manual.extend_from_slice(&xdrs::cxs::encode(&p).unwrap());
         let expected = ContractAddress::new(Sha2::sha256(&manual));
         assert_eq!(pubkey_account_address(&p), expected);

@@ -58,7 +58,9 @@ pub struct SignedOp<'a, T: ?Sized> {
 impl<T: WriteXDR + ContractTypeSpec + ?Sized> SignedOp<'_, T> {
     /// The bytes a signature covers: `cxs(SIGNED_OP) || cxs(self)`.
     pub fn preimage(&self) -> WriteResult<Vec<u8>> {
-        SIGNED_OP.preimage(self)
+        let mut bytes = SIGNED_OP.to_vec();
+        bytes.extend_from_slice(&xdrs::cxs::encode(self)?);
+        Ok(bytes)
     }
 }
 
@@ -166,7 +168,7 @@ mod tests {
         let preimage = op(&body).preimage().unwrap();
 
         let mut expected = Vec::new();
-        expected.extend_from_slice(SIGNED_OP.as_bytes());
+        expected.extend_from_slice(SIGNED_OP);
         expected.extend_from_slice(&[0x5a; 32]);
         expected.extend_from_slice(&[0x03; 32]);
         expected

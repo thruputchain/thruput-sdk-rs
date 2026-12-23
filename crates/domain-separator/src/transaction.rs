@@ -36,7 +36,7 @@ pub fn transaction_signature_preimage(
 ) -> WriteResult<Vec<u8>> {
     let payload = xdrs::txs::encode(tx)?;
 
-    let prefix = TRANSACTION.as_bytes();
+    let prefix = TRANSACTION;
     let mut preimage =
         Vec::with_capacity(prefix.len() + network_hash.len() + payload.len());
     preimage.extend_from_slice(prefix);
@@ -88,7 +88,7 @@ mod tests {
         let hash = network(0x5a);
         let preimage = transaction_signature_preimage(&hash, &tx).unwrap();
         let payload = xdrs::txs::encode(&tx).unwrap();
-        let prefix = TRANSACTION.as_bytes();
+        let prefix = TRANSACTION;
 
         assert_eq!(preimage.len(), prefix.len() + 32 + payload.len());
         assert_eq!(&preimage[..prefix.len()], prefix);
