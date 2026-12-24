@@ -163,7 +163,7 @@ thruput-token-native-test = { path = "../standard-tests/token-native-test", vers
 bigint-bench-if = { path = "../crates/bigint-bench-if" }
 
 # From the xdrs repo, published on crates.io as thruput-xdrs
-xdrs = { package = "thruput-xdrs", version = "0.21.1", default-features = false }
+xdrs = { package = "thruput-xdrs", version = "0.21.2", default-features = false }
 
 # External crates.io dependencies
 sha2 = { version = "0.11.0", default-features = false }
