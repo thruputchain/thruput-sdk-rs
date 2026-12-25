@@ -45,7 +45,9 @@ impl<const SIZE: usize> MUBuf<SIZE> {
     /// that fills it from the start and then calls [`set_len`](Self::set_len)
     /// with the byte count must [`clear`](Self::clear) first.
     pub fn spare_capacity_mut(&mut self) -> &mut [MU<u8>] {
-        &mut self.buf[self.len..]
+        debug_assert!(self.len <= SIZE);
+        // SAFETY: `len <= SIZE` always holds; see `set_len`.
+        unsafe { self.buf.get_unchecked_mut(self.len..) }
     }
 
     /// Append `other` after the initialized region. Returns `Err(())` if it
@@ -73,8 +75,12 @@ impl<const SIZE: usize> MUBuf<SIZE> {
     ///
     /// # Safety
     ///
-    /// The given length must correctly state the length of initialized data before any use of `as_ref`.
+    /// `len` must be at most `SIZE`, and the first `len` bytes must be
+    /// initialized before any use of `as_ref`. [`as_ref`](AsRef::as_ref) and
+    /// [`spare_capacity_mut`](Self::spare_capacity_mut) index without a
+    /// bounds check on the strength of the first condition.
     pub unsafe fn set_len(&mut self, len: usize) {
+        debug_assert!(len <= SIZE, "MUBuf::set_len past capacity");
         self.len = len;
     }
 }
@@ -107,9 +113,10 @@ impl<const SIZE: usize> core::fmt::Debug for MUBuf<SIZE> {
 impl<const SIZE: usize> AsRef<[u8]> for MUBuf<SIZE> {
     // Get a reference to the filled/initialized portion of the buffer
     fn as_ref(&self) -> &[u8] {
-        let filled_mu = &self.buf[..self.len];
-
-        unsafe { filled_mu.assume_init_ref() }
+        debug_assert!(self.len <= SIZE);
+        // SAFETY: `len <= SIZE`, and the first `len` bytes are initialized;
+        // see `set_len`.
+        unsafe { self.buf.get_unchecked(..self.len).assume_init_ref() }
     }
 }
 
@@ -119,6 +126,16 @@ mod tests {
 
     /// `spare_capacity_mut` is the tail after `len`, as for `Vec`; only
     /// `clear` exposes the whole buffer again.
+    #[test]
+    #[should_panic(expected = "MUBuf::set_len past capacity")]
+    #[cfg(debug_assertions)]
+    fn set_len_past_capacity_is_caught_in_debug_builds() {
+        let mut buf = MUBuf::<4>::new();
+        // Breaks the contract on purpose: the debug assertion must catch
+        // it before `as_ref` could read past the buffer.
+        unsafe { buf.set_len(5) };
+    }
+
     #[test]
     fn spare_capacity_starts_after_initialized_region() {
         let mut buf = MUBuf::<8>::new();

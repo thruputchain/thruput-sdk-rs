@@ -622,7 +622,22 @@ where
         )
         .or_syscall_throw(SyscallNo::kConsumeAuthToken);
 
+        // The syscall reports the payload's full length, which exceeds the
+        // buffer if the copy was truncated. Minting caps a payload at
+        // `kAuthTokenMaxLen`, below the buffer's size, so only a host that
+        // breaks that limit reaches this error.
         let written = unsafe { payload_written.assume_init() } as usize;
+        if written > payload_buf.capacity() {
+            crate::exn::library_throw(
+                crate::AuthTokenError::ConsumeDecodeFailure(
+                    crate::exn::FaultString::from_display(
+                        "auth token payload is larger than the buffer",
+                    ),
+                ),
+            );
+        }
+        // SAFETY: `written <= capacity`, and the syscall initialized the
+        // first `written` bytes.
         unsafe { payload_buf.set_len(written) };
 
         let start = unsafe { child_start.assume_init() };
