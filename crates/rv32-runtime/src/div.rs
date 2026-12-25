@@ -55,8 +55,8 @@ const fn spill(x: u32, s: u32) -> u32 {
 
 /// Divides `(hi:lo)` by `d`. Requires `hi < d` and the top bit of `d` set.
 ///
-/// Each half-digit step stays in range, so its arithmetic is unchecked and
-/// carries no overflow check in a build with `overflow-checks` on:
+/// Each half-digit step stays in range, so it uses wrapping arithmetic,
+/// which carries no overflow check in a build with `overflow-checks` on:
 ///
 /// - `q * d1` is at most the dividend `q` was divided from, so subtracting
 ///   it leaves the remainder `rhat < d1 < HB`;
@@ -71,12 +71,12 @@ const fn div_2by1(hi: u32, lo: u32, d: u32) -> (u32, u32) {
     let (l1, l0) = (lo >> 16, lo & 0xffff);
 
     let mut q1 = hi / d1;
-    // SAFETY: see the function's documentation, as for each step below.
-    let mut rhat = unsafe { hi.unchecked_sub(q1.unchecked_mul(d1)) };
-    while q1 >= HB || unsafe { q1.unchecked_mul(d0) } > (rhat << 16) | l1 {
+    // Each step below stays in range; see the function's documentation.
+    let mut rhat = hi.wrapping_sub(q1.wrapping_mul(d1));
+    while q1 >= HB || q1.wrapping_mul(d0) > (rhat << 16) | l1 {
         debug_assert!(q1 >= 1 && rhat < HB);
-        q1 = unsafe { q1.unchecked_sub(1) };
-        rhat = unsafe { rhat.unchecked_add(d1) };
+        q1 = q1.wrapping_sub(1);
+        rhat = rhat.wrapping_add(d1);
         if rhat >= HB {
             break;
         }
@@ -84,11 +84,11 @@ const fn div_2by1(hi: u32, lo: u32, d: u32) -> (u32, u32) {
     let mid = ((hi << 16) | l1).wrapping_sub(q1.wrapping_mul(d));
 
     let mut q0 = mid / d1;
-    rhat = unsafe { mid.unchecked_sub(q0.unchecked_mul(d1)) };
-    while q0 >= HB || unsafe { q0.unchecked_mul(d0) } > (rhat << 16) | l0 {
+    rhat = mid.wrapping_sub(q0.wrapping_mul(d1));
+    while q0 >= HB || q0.wrapping_mul(d0) > (rhat << 16) | l0 {
         debug_assert!(q0 >= 1 && rhat < HB);
-        q0 = unsafe { q0.unchecked_sub(1) };
-        rhat = unsafe { rhat.unchecked_add(d1) };
+        q0 = q0.wrapping_sub(1);
+        rhat = rhat.wrapping_add(d1);
         if rhat >= HB {
             break;
         }
@@ -184,17 +184,15 @@ extern "C" fn estimate64(n: u64, d: u64, flags: u32) -> u64 {
     // The estimate is at most two too large. Compare `q * b`, 96 bits,
     // with `a`.
     let lo = (q as u64) * (b0 as u64);
-    // SAFETY: `q * b1 <= (2^32 - 1)^2`, and adding `lo >> 32 < 2^32` stays
+    // `q * b1 <= (2^32 - 1)^2`, and adding `lo >> 32 < 2^32` stays
     // below `2^64`.
-    let mut p_hi =
-        unsafe { ((q as u64) * (b1 as u64)).unchecked_add(lo >> 32) };
+    let mut p_hi = ((q as u64) * (b1 as u64)).wrapping_add(lo >> 32);
     let mut p_lo = lo as u32;
     let a_hi = ((a2 as u64) << 32) | a1 as u64;
     while p_hi > a_hi || (p_hi == a_hi && p_lo > a0) {
         // `q * b > a >= 0`, so `q >= 1`.
         debug_assert!(q >= 1);
-        // SAFETY: as above.
-        q = unsafe { q.unchecked_sub(1) };
+        q = q.wrapping_sub(1);
         p_hi = p_hi.wrapping_sub(b1 as u64 + (p_lo < b0) as u64);
         p_lo = p_lo.wrapping_sub(b0);
     }

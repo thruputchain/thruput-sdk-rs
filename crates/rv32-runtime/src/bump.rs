@@ -10,7 +10,7 @@
 
 use core::alloc::Layout;
 
-/// The highest heap end for which [`bump`]'s unchecked additions cannot
+/// The highest heap end for which [`bump`]'s wrapping additions cannot
 /// overflow: half the address space, 2 GiB on rv32. The linker script
 /// ASSERTs that `__heap_end` does not exceed it.
 pub(crate) const MAX_CEILING: usize = isize::MAX as usize + 1;
@@ -31,8 +31,8 @@ pub(crate) const MAX_CEILING: usize = isize::MAX as usize + 1;
 /// linker script ASSERTs the second for the heap end.
 ///
 /// Given the domain, `cursor + mask <= usize::MAX` and
-/// `start + size <= usize::MAX`, so both are unchecked to save a branch per
-/// allocation, including in a build with `overflow-checks` on.
+/// `start + size <= usize::MAX`, so both use wrapping arithmetic, which
+/// saves a branch per allocation in a build with `overflow-checks` on.
 #[inline(always)]
 pub(crate) fn bump(
     cursor: usize,
@@ -41,18 +41,18 @@ pub(crate) fn bump(
 ) -> Option<(usize, usize)> {
     debug_assert!(cursor <= ceiling, "cursor escaped the heap");
     debug_assert!(ceiling <= MAX_CEILING, "heap ends above MAX_CEILING");
-    // SAFETY: `Layout` guarantees a nonzero power-of-two alignment, so
+    // `Layout` guarantees a nonzero power-of-two alignment, so
     // `align - 1` cannot underflow and is a valid mask.
-    let mask = unsafe { layout.align().unchecked_sub(1) };
-    // SAFETY: `cursor <= MAX_CEILING` and `mask <= isize::MAX`, so the sum
+    let mask = layout.align().wrapping_sub(1);
+    // `cursor <= MAX_CEILING` and `mask <= isize::MAX`, so the sum
     // fits.
-    let start = unsafe { cursor.unchecked_add(mask) } & !mask;
+    let start = cursor.wrapping_add(mask) & !mask;
     // `MAX_CEILING` is a multiple of every alignment, so rounding `cursor`
     // up does not pass it.
     debug_assert!(start <= MAX_CEILING);
-    // SAFETY: `start <= MAX_CEILING` and `Layout` keeps
+    // `start <= MAX_CEILING` and `Layout` keeps
     // `size <= isize::MAX`, so the sum fits.
-    let new_cursor = unsafe { start.unchecked_add(layout.size()) };
+    let new_cursor = start.wrapping_add(layout.size());
     if new_cursor > ceiling {
         return None;
     }
