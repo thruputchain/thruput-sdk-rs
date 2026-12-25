@@ -74,10 +74,12 @@ show persistent state across transactions.
 
 ## Arithmetic
 
-Contract release builds disable overflow checks. Integer operators, including
-`U256` and `I256`, can wrap on-chain where a native test panics. Use checked
-arithmetic for amounts: a passing native test does not establish guest
-overflow behavior. The
+A contract release build with `overflow-checks = false`, as older scaffolded
+projects have it, wraps integer operators, including `U256` and `I256`, where
+a native test panics. Set `overflow-checks = true` under `[profile.release]`;
+it costs little code. Use checked arithmetic for amounts, and
+`T::try_from(x).or_throw(..)` rather than `as` for a conversion that might not
+fit: no profile checks an `as` cast, and `usize` is 32 bits on-chain. The
 [SDK guide](https://github.com/thruputchain/thruput-sdk-rs/blob/main/crates/sdk/doc/lib.md#arithmetic)
 covers checked operations, full-precision multiplication and division, and
 storage guards.

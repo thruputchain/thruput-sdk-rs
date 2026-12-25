@@ -38,10 +38,10 @@ pub use thruput_contract_spec as __contract_spec;
 /// 256-bit integer arithmetic, signed and unsigned.
 ///
 /// [`U256`] and [`I256`] behave like `u128` and `i128`, including on overflow:
-/// the operators wrap when `overflow-checks` is off (as in every contract
-/// profile) and panic when it is on. The native test harness builds with
-/// overflow checks *on*, so an overflow that fails a test wraps silently
-/// on-chain — see the [Arithmetic](crate#arithmetic) section of the crate
+/// the operators wrap when `overflow-checks` is off (as in a contract profile
+/// that disables it) and panic when it is on. The native test harness builds
+/// with overflow checks *on*, so such a profile wraps silently on-chain where
+/// a test fails; see the [Arithmetic](crate#arithmetic) section of the crate
 /// docs, and prefer `checked_*` (or the storage-level
 /// [`NNInt`](crate::storage::NNInt) / [`Balance`](crate::storage::Balance)
 /// guards) for money math.

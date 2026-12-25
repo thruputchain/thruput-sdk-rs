@@ -23,7 +23,7 @@
 //! on every target but a contract's.
 //!
 //! Both types behave like the primitives on overflow: the operators wrap when
-//! `overflow-checks` is off (as every contract profile sets it) and panic when
+//! `overflow-checks` is off (as a contract profile may set it) and panic when
 //! it is on. Use [`U256::checked_add`] and friends where it matters.
 //!
 //! [`I256`] costs far less than a second implementation. Addition,
@@ -443,6 +443,26 @@ macro_rules! impl_try_into_narrow {
 }
 
 impl_try_into_narrow!(u8, u16);
+
+/// Signed targets, such as an `i128` amount: through `u128`, then that
+/// type's own conversion. Fails when the value exceeds the target's `MAX`.
+macro_rules! impl_try_into_signed_target {
+    ($($t:ty),* $(,)?) => {
+        $(
+            impl TryFrom<U256> for $t {
+                type Error = TryFromIntError;
+
+                #[inline]
+                fn try_from(n: U256) -> Result<Self, Self::Error> {
+                    <$t>::try_from(u128::try_from(n)?)
+                        .map_err(|_| TryFromIntError(()))
+                }
+            }
+        )*
+    };
+}
+
+impl_try_into_signed_target!(i8, i16, i32, i64, i128);
 
 impl PartialOrd for U256 {
     #[inline]
