@@ -549,25 +549,11 @@ including on overflow: the operators wrap when `overflow-checks` is off and
 panic when it is on. **The native test harness builds with overflow checks
 on.** A contract profile that turns them off, as scaffolded projects have,
 wraps on-chain where a test fails, so a passing test proves nothing about
-overflow in deployment. Turn the checks on for your own code and
-`thruput-u256`, and off for other dependencies:
-
-```toml
-[profile.release]
-overflow-checks = true
-
-[profile.release.package."*"]
-overflow-checks = false
-
-[profile.release.package.thruput-u256]
-overflow-checks = true
-```
-
-An overflowing operator, `abs` or negation in your crate then traps on-chain,
-and so do [`U256`] and [`I256`] operators. In this repository's fixtures
-that adds 0.24% to code size. Checking every dependency too adds 3.1%, almost
-all of it in the SDK, `core` and `alloc`. A dependency the `"*"` entry covers,
-such as a third-party math crate, still wraps. The checks do not cover `as`
+overflow in deployment. Set `overflow-checks = true` under
+`[profile.release]`: an overflowing operator, `abs` or negation then traps
+on-chain, and so do [`U256`] and [`I256`] operators. The SDK keeps its
+invariant-bound arithmetic free of the checks, so in this repository's
+fixtures they add about 0.5% to code size. The checks do not cover `as`
 casts; see [Integer conversions](#integer-conversions).
 
 Signed division is the one exception, and it follows the primitives: `I256::MIN
