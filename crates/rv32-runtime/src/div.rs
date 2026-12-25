@@ -170,11 +170,17 @@ extern "C" fn estimate64(n: u64, d: u64, flags: u32) -> u64 {
     // The estimate is at most two too large. Compare `q * b`, 96 bits,
     // with `a`.
     let lo = (q as u64) * (b0 as u64);
-    let mut p_hi = (q as u64) * (b1 as u64) + (lo >> 32);
+    // SAFETY: `q * b1 <= (2^32 - 1)^2`, and adding `lo >> 32 < 2^32` stays
+    // below `2^64`.
+    let mut p_hi =
+        unsafe { ((q as u64) * (b1 as u64)).unchecked_add(lo >> 32) };
     let mut p_lo = lo as u32;
     let a_hi = ((a2 as u64) << 32) | a1 as u64;
     while p_hi > a_hi || (p_hi == a_hi && p_lo > a0) {
-        q -= 1;
+        // `q * b > a >= 0`, so `q >= 1`.
+        debug_assert!(q >= 1);
+        // SAFETY: as above.
+        q = unsafe { q.unchecked_sub(1) };
         p_hi = p_hi.wrapping_sub(b1 as u64 + (p_lo < b0) as u64);
         p_lo = p_lo.wrapping_sub(b0);
     }

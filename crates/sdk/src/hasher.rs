@@ -134,7 +134,11 @@ contract_local! {
 #[cfg(any(doc, feature = "std", target_arch = "riscv32"))]
 fn next_index() -> HasherIndex {
     let index = NEXT_INDEX.get();
-    NEXT_INDEX.set(index + 1);
+    debug_assert!(index < u32::MAX, "hasher stream indices ran out");
+    // The counter does not run out within an invocation (see above), so
+    // `wrapping_add` never wraps. Unlike `+`, it carries no overflow check
+    // into every function that creates a hasher.
+    NEXT_INDEX.set(index.wrapping_add(1));
     index
 }
 

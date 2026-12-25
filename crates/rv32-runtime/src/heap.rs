@@ -21,7 +21,10 @@ pub fn heap() -> NonNull<[u8]> {
     // An address one past guest memory, not an object: never form `&`.
     let end = (&raw const __heap_end) as usize;
     // The linker script ASSERTs `__heap_base <= __heap_end`.
-    let len = end - base as usize;
+    debug_assert!(base as usize <= end, "the heap ends before it starts");
+    // SAFETY: as above. Unlike `-`, this carries no overflow check in a
+    // build with `overflow-checks` on.
+    let len = unsafe { end.unchecked_sub(base as usize) };
     // SAFETY: the stack occupies the bottom of guest memory, so
     // `__heap_base` is above it and nonzero.
     unsafe { NonNull::new_unchecked(ptr::slice_from_raw_parts_mut(base, len)) }
