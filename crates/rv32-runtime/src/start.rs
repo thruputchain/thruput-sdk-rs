@@ -45,7 +45,11 @@ fn entrypoints() -> &'static [Entrypoint] {
     unsafe {
         let start = &raw const __thruput_rv32_entrypoints_start;
         let end = &raw const __thruput_rv32_entrypoints_end;
-        let len = (end as usize - start as usize)
+        debug_assert!(start as usize <= end as usize);
+        // `end >= start` (the linker brackets the section), so the
+        // difference does not wrap. Unlike `-`, `wrapping_sub` carries no
+        // overflow check into every contract's dispatch.
+        let len = (end as usize).wrapping_sub(start as usize)
             / core::mem::size_of::<Entrypoint>();
         core::slice::from_raw_parts(start, len)
     }

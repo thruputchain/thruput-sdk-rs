@@ -66,7 +66,7 @@ impl<'s> RawExceptionRef<'s> {
         Ok(Self {
             selector,
             wire,
-            payload_start: wire.len() - reader.remaining_slice().len(),
+            payload_start: reader.position(),
         })
     }
 
