@@ -401,15 +401,31 @@ fn with_call_scratch<R>(
 fn with_call_scratch<R>(
     f: impl FnOnce(&mut Buf, &mut AuthHandleBuf) -> R,
 ) -> R {
+    let mut scratch = take_call_scratch();
+    let out = f(&mut scratch.buf, &mut scratch.auth);
+    return_call_scratch(scratch);
+    out
+}
+
+/// A reset call scratch from the pool, or a fresh one. Out of line on the
+/// guest, so the pool's `Vec` code is emitted once rather than at every call
+/// site.
+#[cfg(feature = "alloc-api")]
+#[cfg_attr(target_arch = "riscv32", inline(never))]
+fn take_call_scratch() -> CallScratch {
     let mut scratch = SCRATCH_POOL
         .with_ref(|pool| pool.borrow_mut().pop())
         .unwrap_or_else(fresh_call_scratch);
-
     reset_call_scratch(&mut scratch);
-    let out = f(&mut scratch.buf, &mut scratch.auth);
+    scratch
+}
 
+/// Puts `scratch` back in the pool. Out of line on the guest, like
+/// [`take_call_scratch`].
+#[cfg(feature = "alloc-api")]
+#[cfg_attr(target_arch = "riscv32", inline(never))]
+fn return_call_scratch(scratch: CallScratch) {
     SCRATCH_POOL.with_ref(|pool| pool.borrow_mut().push(scratch));
-    out
 }
 
 #[cfg(feature = "alloc-api")]
