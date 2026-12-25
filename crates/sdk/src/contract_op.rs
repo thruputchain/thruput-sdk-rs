@@ -170,10 +170,13 @@ fn fetch_calldata_and_auth_tokens_into(
     let mut written: MaybeUninit<RuntimeMemoryLength> = MaybeUninit::uninit();
     let mut auth_token_count: MaybeUninit<u32> = MaybeUninit::uninit();
 
+    debug_assert!(calldata.spare_capacity_mut().len() >= len);
     sys::uninit_GetCalldata(
         // `reserve` may over-allocate; pass exactly the span we prove
         // initialized below.
-        &mut calldata.spare_capacity_mut()[..len],
+        // SAFETY: `calldata` is empty and `reserve(len)` left room for at
+        // least `len` elements.
+        unsafe { calldata.spare_capacity_mut().get_unchecked_mut(..len) },
         &mut written,
         &mut auth_token_count,
     )?;
