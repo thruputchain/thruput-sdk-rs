@@ -84,4 +84,3 @@ debug-assertions = false
 panic = "abort"
 lto = true
 codegen-units = 1
-
