@@ -23,7 +23,9 @@ unsafe impl GlobalAlloc for BumpAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let heap = crate::heap();
         let base = heap.cast::<u8>().as_ptr();
-        let heap_end = base as usize + heap.len();
+        // The heap is one object in guest memory, so its end address does
+        // not wrap.
+        let heap_end = (base as usize).wrapping_add(heap.len());
 
         let mut cursor = unsafe { CURSOR };
         if cursor == usize::MAX {
@@ -38,7 +40,10 @@ unsafe impl GlobalAlloc for BumpAllocator {
 
         unsafe { CURSOR = new_cursor };
         // Derive the result from `base` so it keeps the heap's provenance.
-        base.wrapping_add(start - base as usize)
+        debug_assert!(start >= base as usize, "allocation below the heap");
+        // `bump` places `start` at or after `cursor`, which is at or after
+        // `base`.
+        base.wrapping_add(start.wrapping_sub(base as usize))
     }
 
     #[inline(always)]
