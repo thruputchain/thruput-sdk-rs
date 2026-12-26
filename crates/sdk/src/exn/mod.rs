@@ -19,7 +19,9 @@
 //! [`LibraryExn::is_storage_missing`]; use
 //! [`NoneIfMissing::none_if_missing`] to treat just that case as `None`
 //! while re-throwing everything else (wrong storage type at the key,
-//! corrupt encodings, host faults).
+//! corrupt encodings, host faults). One exception: `NNInt::get` reads a
+//! missing key as zero, where `NNInt::try_get` reports it.
+//! For other reads of a key that may be missing, see `Value` and `NNInt`.
 
 pub(crate) mod abort_encode;
 pub(crate) mod cross_exn;
