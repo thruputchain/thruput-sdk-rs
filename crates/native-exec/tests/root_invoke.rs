@@ -1,5 +1,5 @@
-//! `TransactionHandler::root_invoke`, which runs a signed transaction and
-//! decodes its own result rather than a mock frame's.
+//! `TransactionHandler`, which runs a signed transaction and decodes its own
+//! result rather than a mock frame's.
 
 use std::panic::UnwindSafe;
 use thruput_native_exec::test_environment::TestEnvironment;
@@ -18,10 +18,10 @@ use thruput_xdr::types::{BlockHeight, ContractAddress};
 const ADDR: ContractAddress = ContractAddress::new([0x42; 32]);
 const ID: OutboundMessageId = OutboundMessageId::new([7; 32]);
 
-/// Runs `body` as the root invocation of a signed transaction.
-fn root_invoke(
+/// A handler for a signed transaction whose root invocation runs `body`.
+fn handler(
     body: impl Fn() + UnwindSafe + Clone + Send + Sync + 'static,
-) -> RootInvokeResult {
+) -> TransactionHandler {
     let env = TestEnvironment::new(None);
     let entrypoint = ContractEntrypointID::from([0; 8]);
     env.register_mock(|c| c.register_method(entrypoint, body))
@@ -51,7 +51,14 @@ fn root_invoke(
         },
         pubkey_claim_key: None,
     };
-    TransactionHandler::new(env, &stx).root_invoke()
+    TransactionHandler::new(env, &stx)
+}
+
+/// Runs `body` as the root invocation of a signed transaction.
+fn root_invoke(
+    body: impl Fn() + UnwindSafe + Clone + Send + Sync + 'static,
+) -> RootInvokeResult {
+    handler(body).root_invoke()
 }
 
 #[test]
@@ -77,4 +84,28 @@ fn root_invoke_drops_outbound_inserts_of_a_reverted_root() {
 
     assert!(matches!(result.output, InvocationFrameOutput::Abort { .. }));
     assert!(result.outbound_messages.is_empty());
+}
+
+#[test]
+fn panic_with_live_transaction_handler_survives_drop() {
+    // A test that panics while a handler holds an invoked but uncommitted
+    // transaction must keep its own panic: Drop aborts the transaction during
+    // the unwind and must not panic again.
+    let caught =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut handler = handler(|| {});
+            let result = handler.root_invoke();
+            assert!(matches!(
+                result.output,
+                InvocationFrameOutput::Return { .. }
+            ));
+            panic!("original failure message");
+        }));
+
+    let payload = caught.expect_err("the panic must propagate, not abort");
+    assert_eq!(
+        payload.downcast_ref::<&'static str>().copied(),
+        Some("original failure message"),
+        "the original panic message must survive Drop cleanup"
+    );
 }
