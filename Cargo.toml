@@ -42,7 +42,7 @@ default-members = [
 
 [workspace.package]
 edition = "2024"
-version = "0.68.0-rc.6"
+version = "0.68.0-rc.7"
 authors = ["Thruput Team"]
 license = "Apache-2.0"
 publish = ["crates-io"]
@@ -56,8 +56,8 @@ keywords = ["thruput", "smart-contracts", "blockchain"]
 categories = ["cryptography::cryptocurrencies", "no-std"]
 
 [workspace.dependencies]
-thruput-erc20-controls-if = { path = "standard-interfaces/thruput-erc20-controls", version = "=0.1.85-rc.6" }
-thruput-token-controls-if = { path = "standard-interfaces/thruput-token-controls", version = "=0.1.85-rc.6" }
+thruput-erc20-controls-if = { path = "standard-interfaces/thruput-erc20-controls", version = "=0.1.85-rc.7" }
+thruput-token-controls-if = { path = "standard-interfaces/thruput-token-controls", version = "=0.1.85-rc.7" }
 # Thruput crates from local repository
 #
 # These version numbers need to match the overall workspace package
@@ -78,54 +78,54 @@ thruput-token-controls-if = { path = "standard-interfaces/thruput-token-controls
 # previously-published versions will be incompatible with the new
 # SDK.)
 #
-thruput-sdk = { path = "crates/sdk", version = "=0.68.0-rc.6" }
-thruput-macros = { path = "crates/macros", version = "=0.68.0-rc.6" }
-thruput-contract-util = { path = "crates/contract-util" , version = "=0.68.0-rc.6" }
-thruput-contract-spec = { path = "crates/contract-spec", version = "=0.68.0-rc.6", default-features = false }
-thruput-native-exec = { path = "crates/native-exec" , version = "=0.68.0-rc.6" }
-thruput-sys = { path = "crates/thruput-sys" , version = "=0.68.0-rc.6" }
-thruput-storage-cost = { path = "crates/storage-cost" , version = "=0.68.0-rc.6" }
-thruput-event = { path = "crates/event", version = "=0.68.0-rc.6" }
-thruput-exn = { path = "crates/exn", version = "=0.68.0-rc.6" }
-thruput-rv32-runtime = { path = "crates/rv32-runtime", version = "=0.68.0-rc.6" }
-thruput-spec-tool = { path = "crates/spec-tool", version = "=0.68.0-rc.6" }
-thruput-domain-separator = { path = "crates/domain-separator", version = "=0.68.0-rc.6" }
-thruput-test-vectors = { path = "crates/test-vectors", version = "=0.68.0-rc.6" }
-thruput-u256 = { path = "crates/u256", version = "=0.68.0-rc.6", default-features = false }
+thruput-sdk = { path = "crates/sdk", version = "=0.68.0-rc.7" }
+thruput-macros = { path = "crates/macros", version = "=0.68.0-rc.7" }
+thruput-contract-util = { path = "crates/contract-util" , version = "=0.68.0-rc.7" }
+thruput-contract-spec = { path = "crates/contract-spec", version = "=0.68.0-rc.7", default-features = false }
+thruput-native-exec = { path = "crates/native-exec" , version = "=0.68.0-rc.7" }
+thruput-sys = { path = "crates/thruput-sys" , version = "=0.68.0-rc.7" }
+thruput-storage-cost = { path = "crates/storage-cost" , version = "=0.68.0-rc.7" }
+thruput-event = { path = "crates/event", version = "=0.68.0-rc.7" }
+thruput-exn = { path = "crates/exn", version = "=0.68.0-rc.7" }
+thruput-rv32-runtime = { path = "crates/rv32-runtime", version = "=0.68.0-rc.7" }
+thruput-spec-tool = { path = "crates/spec-tool", version = "=0.68.0-rc.7" }
+thruput-domain-separator = { path = "crates/domain-separator", version = "=0.68.0-rc.7" }
+thruput-test-vectors = { path = "crates/test-vectors", version = "=0.68.0-rc.7" }
+thruput-u256 = { path = "crates/u256", version = "=0.68.0-rc.7", default-features = false }
 # Standard interfaces (also this repository)
-thruput-erc165-if = { path = "standard-interfaces/thruput-erc165", version = "=0.1.85-rc.6" }
-thruput-erc20-if = { path = "standard-interfaces/thruput-erc20", version = "=0.1.85-rc.6" }
-thruput-erc20-metadata-if = { path = "standard-interfaces/thruput-erc20-metadata", version = "=0.1.85-rc.6" }
-thruput-erc20-pausable-if = { path = "standard-interfaces/thruput-erc20-pausable", version = "=0.1.85-rc.6" }
-thruput-interface-discovery-if = { path = "standard-interfaces/thruput-interface-discovery", version = "=0.1.85-rc.6" }
-thruput-token-if = { path = "standard-interfaces/thruput-token", version = "=0.1.85-rc.6" }
-thruput-token-metadata-if = { path = "standard-interfaces/thruput-token-metadata", version = "=0.1.85-rc.6" }
-thruput-token-pausable-if = { path = "standard-interfaces/thruput-token-pausable", version = "=0.1.85-rc.6" }
-thruput-access-control-if = { path = "standard-interfaces/thruput-access-control", version = "=0.1.85-rc.6" }
-thruput-signed-op-if = { path = "standard-interfaces/thruput-signed-op", version = "=0.1.85-rc.6" }
-thruput-erc20-permit-if = { path = "standard-interfaces/thruput-erc20-permit", version = "=0.1.85-rc.6" }
-thruput-erc721-if = { path = "standard-interfaces/thruput-erc721", version = "=0.1.85-rc.6" }
-thruput-token-permit-if = { path = "standard-interfaces/thruput-token-permit", version = "=0.1.85-rc.6" }
-thruput-nft-if = { path = "standard-interfaces/thruput-nft", version = "=0.1.85-rc.6" }
+thruput-erc165-if = { path = "standard-interfaces/thruput-erc165", version = "=0.1.85-rc.7" }
+thruput-erc20-if = { path = "standard-interfaces/thruput-erc20", version = "=0.1.85-rc.7" }
+thruput-erc20-metadata-if = { path = "standard-interfaces/thruput-erc20-metadata", version = "=0.1.85-rc.7" }
+thruput-erc20-pausable-if = { path = "standard-interfaces/thruput-erc20-pausable", version = "=0.1.85-rc.7" }
+thruput-interface-discovery-if = { path = "standard-interfaces/thruput-interface-discovery", version = "=0.1.85-rc.7" }
+thruput-token-if = { path = "standard-interfaces/thruput-token", version = "=0.1.85-rc.7" }
+thruput-token-metadata-if = { path = "standard-interfaces/thruput-token-metadata", version = "=0.1.85-rc.7" }
+thruput-token-pausable-if = { path = "standard-interfaces/thruput-token-pausable", version = "=0.1.85-rc.7" }
+thruput-access-control-if = { path = "standard-interfaces/thruput-access-control", version = "=0.1.85-rc.7" }
+thruput-signed-op-if = { path = "standard-interfaces/thruput-signed-op", version = "=0.1.85-rc.7" }
+thruput-erc20-permit-if = { path = "standard-interfaces/thruput-erc20-permit", version = "=0.1.85-rc.7" }
+thruput-erc721-if = { path = "standard-interfaces/thruput-erc721", version = "=0.1.85-rc.7" }
+thruput-token-permit-if = { path = "standard-interfaces/thruput-token-permit", version = "=0.1.85-rc.7" }
+thruput-nft-if = { path = "standard-interfaces/thruput-nft", version = "=0.1.85-rc.7" }
 # Standard-interface implementation components (also this repository)
-thruput-access-control = { path = "standard-impls/thruput-access-control", version = "=0.1.85-rc.6" }
-thruput-signed-op = { path = "standard-impls/thruput-signed-op", version = "=0.1.85-rc.6" }
-thruput-sep41 = { path = "standard-impls/thruput-sep41", version = "=0.1.85-rc.6" }
+thruput-access-control = { path = "standard-impls/thruput-access-control", version = "=0.1.85-rc.7" }
+thruput-signed-op = { path = "standard-impls/thruput-signed-op", version = "=0.1.85-rc.7" }
+thruput-sep41 = { path = "standard-impls/thruput-sep41", version = "=0.1.85-rc.7" }
 # Test-support crates
-thruput-erc20-test = { path = "standard-tests/erc20-test", version = "=0.68.0-rc.6" }
-thruput-erc20-native-test = { path = "standard-tests/erc20-native-test", version = "=0.68.0-rc.6" }
-thruput-token-test = { path = "standard-tests/token-test", version = "=0.68.0-rc.6" }
-thruput-token-native-test = { path = "standard-tests/token-native-test", version = "=0.68.0-rc.6" }
+thruput-erc20-test = { path = "standard-tests/erc20-test", version = "=0.68.0-rc.7" }
+thruput-erc20-native-test = { path = "standard-tests/erc20-native-test", version = "=0.68.0-rc.7" }
+thruput-token-test = { path = "standard-tests/token-test", version = "=0.68.0-rc.7" }
+thruput-token-native-test = { path = "standard-tests/token-native-test", version = "=0.68.0-rc.7" }
 # Unpublished test crates
 bigint-bench-if = { path = "crates/bigint-bench-if" }
 
 # Public XDR types must use one qualified dependency family.
 # Keep these exact so fresh consumers cannot mix incompatible XDR traits.
 # Deps from protocol-rs repo, published on crates.io:
-thruput-spec = { version = "=0.87.0", default-features = false }
-thruput-trace = { version = "=0.87.0" }
-thruput-xdr = { version = "=0.87.0", features = ["xdrs"] }
-thruput-syscall = { version = "=0.87.0" }
+thruput-spec = { version = "=0.88.0", default-features = false }
+thruput-trace = { version = "=0.88.0" }
+thruput-xdr = { version = "=0.88.0", features = ["xdrs"] }
+thruput-syscall = { version = "=0.88.0" }
 
 # Deps from xdrs repo, published on crates.io as thruput-*.  Caret rather than
 # exact so an xdrs patch release reaches consumers without an SDK release.
