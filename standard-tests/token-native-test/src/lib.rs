@@ -67,6 +67,16 @@ pub fn test_delegated_transfer(
         tx.call(&spender).run(move || {
             let client = TokenClient::new(&token);
             let before = client.get_balance_of(&receiver);
+            #[cfg(not(feature = "no_check_aborts"))]
+            {
+                use thruput_sdk::MatchExn;
+                use thruput_token_if::TokenError;
+
+                let error = client
+                    .try_transfer_from(&TEST_RECIPIENT, &receiver, 14)
+                    .unwrap_err();
+                assert_eq!(error.try_as(), Some(TokenError::TooLarge));
+            }
             client.transfer_from(&TEST_RECIPIENT, &receiver, 7);
             assert_eq!(client.get_balance_of(&TEST_RECIPIENT), 18);
             assert_eq!(
