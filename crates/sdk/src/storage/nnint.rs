@@ -42,22 +42,38 @@ impl From<Keypath> for NNInt {
 }
 
 impl NNInt {
-    /// Get the current value.  Aborts if location not yet set.
+    /// Get the current value. A missing key reads as zero, as it does for
+    /// [`inc`](Self::inc) and [`strict_inc`](Self::strict_inc).
     ///
-    /// [`inc`](Self::inc) and [`strict_inc`](Self::strict_inc) treat a
-    /// never-written location as zero; `get` does not. Write the location
-    /// first, or read it with [`try_get`](Self::try_get).
+    /// Aborts if the key holds another storage type. To tell a missing key
+    /// from zero, use [`get_or_none`](Self::get_or_none).
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
     pub fn get(&self) -> i128 {
-        non_negative_int_get(self.key.get())
+        self.get_or_none().unwrap_or(0)
+    }
+
+    /// The current value, or `None` if the key is missing.
+    ///
+    /// Aborts on any other failure, as [`get`](Self::get) does.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn get_or_none(&self) -> Option<i128> {
+        use crate::exn::NoneIfMissing;
+        self.try_get().none_if_missing()
+    }
+
+    /// Whether a value is stored at the key, including zero.
+    #[cfg_attr(not(target_arch = "riscv32"), track_caller)]
+    pub fn exists(&self) -> bool {
+        self.get_or_none().is_some()
     }
 
     /// Get the current value, reporting failure as `Err` instead of
     /// aborting (the `try_` law; see the [`exn`](mod@crate::exn) module
-    /// docs). A not-yet-set location is an `Err` for which
-    /// [`is_storage_missing`](crate::exn::LibraryExn::is_storage_missing)
-    /// is true — use
-    /// [`none_if_missing`](crate::exn::NoneIfMissing::none_if_missing) to
-    /// treat just that case as an ordinary `None`. See
+    /// docs).
+    ///
+    /// Unlike [`get`](Self::get), this reports a missing key: an `Err` for
+    /// which [`is_storage_missing`](crate::exn::LibraryExn::is_storage_missing)
+    /// is true. Every other `Err` is what `get` would throw. See
     /// [`non_negative_int_try_get`] for the full error contract.
     pub fn try_get(&self) -> Result<i128, crate::exn::LibraryExn> {
         non_negative_int_try_get(self.key.get())
